@@ -16,7 +16,7 @@ public sealed class OdinsonGenerator : IIncrementalGenerator
     {
         IncrementalValuesProvider<GenerationResult> results = context.SyntaxProvider.ForAttributeWithMetadataName(
             WellKnownNames.JsonAttribute,
-            static (node, _) => node is TypeDeclarationSyntax,
+            static (node, _) => node is TypeDeclarationSyntax and not InterfaceDeclarationSyntax,
             static (match, cancellation) => new TypeReader(match.SemanticModel.Compilation, cancellation).Read((INamedTypeSymbol)match.TargetSymbol))
             .WithTrackingName("Types");
 

@@ -12,7 +12,7 @@ namespace Odinson.Generator.Analysis;
 // Turns a [Json] type into its model, or into diagnostics that say why not. The entry is the attribute of a listed type.
 internal sealed class TypeReader(Compilation compilation, CancellationToken cancellation, AttributeData? entry = null)
 {
-    private readonly TypeList _list = TypeList.Of(compilation.Assembly);
+    private readonly TypeList _list = TypeList.Of(compilation);
     private readonly List<DiagnosticModel> _diagnostics = [];
 
     // The [Json] types in the members that are written.

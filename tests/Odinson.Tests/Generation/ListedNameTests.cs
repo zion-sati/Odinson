@@ -68,6 +68,31 @@ public sealed class ListedNameTests
         Assert.Equal("""{"First":{"Id":0}}""", Run(compiled));
     }
 
+    [Fact]
+    public void ANamespaceOrImportedTypeKeepsItsName()
+    {
+        var sameAssemblyNamespace = new Compiled(
+            "[assembly: Json(typeof(OrderJson.Order))] namespace OrderJson { public class Order { public int Id { get; set; } } }" +
+            "public static class S { public static string Run() => OrderJson.Order.FromJson(\"{\\\"Id\\\":7}\")!.ToJson(); }");
+        Assert.Empty(sameAssemblyNamespace.Diagnostics);
+        Assert.Empty(sameAssemblyNamespace.Problems);
+        Assert.Equal("""{"Id":7}""", Run(sameAssemblyNamespace));
+
+        Compiled importedType = Compiled.Against(
+            "public static class OrderJson { public static int Value => 1; } namespace Other { public class Order { public int Id { get; set; } } }",
+            "[assembly: Json(typeof(Other.Order))] public static class S { public static string Run() => Other.Order.FromJson(\"{\\\"Id\\\":8}\")!.ToJson(); }");
+        Assert.Empty(importedType.Diagnostics);
+        Assert.Empty(importedType.Problems);
+        Assert.Equal("""{"Id":8}""", Run(importedType));
+
+        Compiled importedNamespace = Compiled.Against(
+            "namespace OrderJson { public class Helper; } namespace Other { public class Order { public int Id { get; set; } } }",
+            "[assembly: Json(typeof(Other.Order))] public static class S { public static string Run() => Other.Order.FromJson(\"{\\\"Id\\\":9}\")!.ToJson(); }");
+        Assert.Empty(importedNamespace.Diagnostics);
+        Assert.Empty(importedNamespace.Problems);
+        Assert.Equal("""{"Id":9}""", Run(importedNamespace));
+    }
+
     // The runtime finds a setter only if the constraints are those of the type.
     [Theory]
     [InlineData("T", "int", "1")]

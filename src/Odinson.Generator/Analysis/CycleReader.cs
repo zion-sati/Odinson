@@ -21,7 +21,7 @@ internal sealed class CycleReader(Compilation compilation, int handler, Cancella
     // cycle is possible, the setting makes no difference.
     public bool Fits(ITypeSymbol contained)
     {
-        TypeList list = TypeList.Of(compilation.Assembly);
+        TypeList list = TypeList.Of(compilation);
         return new JsonSettings(contained, list).ReferenceHandler == handler || !CanHoldCycle(contained, list);
     }
 
@@ -43,7 +43,7 @@ internal sealed class CycleReader(Compilation compilation, int handler, Cancella
         bool isMarked = ValueClassifier.HasJsonAttribute(type);
         ISymbol user = isMarked ? type : compilation.Assembly;
         if (isMarked)
-            list = TypeList.Of(type.ContainingAssembly);
+            list = SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly) ? TypeList.Of(compilation) : TypeList.Of(type.ContainingAssembly);
         var attributes = new JsonAttributes(type);
         var settings = new JsonSettings(type, list);
         int condition = JsonIgnoreConditions.OfType(attributes, settings);

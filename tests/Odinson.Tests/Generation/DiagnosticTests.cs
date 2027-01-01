@@ -314,4 +314,19 @@ public sealed class DiagnosticTests
         Assert.Empty(compiled.Diagnostics);
         Assert.Empty(compiled.Problems.Where(static problem => problem.Id != "CS0067"));
     }
+
+    // C# already rejects [Json] on interfaces, enums and delegates with CS0592; the generator adds no messages or broken code.
+    [Theory]
+    [InlineData("[Json] partial interface I;")]
+    [InlineData("[Json, JsonPolymorphic(UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FallBackToNearestAncestor), JsonDerivedType(typeof(I), \"i\")] partial interface I;")]
+    [InlineData("[Json] enum E;")]
+    [InlineData("[Json] delegate void D();")]
+    public void MisplacedTargetsLeaveOnlyCompilerError(string source)
+    {
+        var compiled = new Compiled(source);
+
+        Assert.Empty(compiled.Diagnostics);
+        Assert.Empty(compiled.Result.GeneratedSources);
+        Assert.Equal(["CS0592"], compiled.Problems.Select(static problem => problem.Id));
+    }
 }
