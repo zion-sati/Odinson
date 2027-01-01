@@ -32,6 +32,8 @@ internal static class DefaultValueFormatter
             decimal number => $"{number.ToString(CultureInfo.InvariantCulture)}m",
             _ => string.Format(CultureInfo.InvariantCulture, "{0}", value),
         };
-        return value is string or char or bool ? literal : $"({SymbolNames.Of(parameter.Type)})({literal})";
+        return parameter.Type.SpecialType is SpecialType.System_String or SpecialType.System_Char or SpecialType.System_Boolean
+            ? literal
+            : $"({SymbolNames.Of(parameter.Type)})({literal})";
     }
 }

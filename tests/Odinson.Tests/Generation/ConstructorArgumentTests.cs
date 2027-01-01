@@ -43,5 +43,11 @@ public sealed class ConstructorArgumentTests
 
         Assert.Equal("long a  3", TwoConstructors.FromJson(Json)!.Used);
         Assert.Equal(JsonSerializer.Deserialize<TwoConstructors>(Json)!.Used, TwoConstructors.FromJson(Json)!.Used);
+
+        const string NullableJson = """{"Name":"a","Flag":false,"Letter":"z"}""";
+        Assert.Equal("nullable a True", NullableFlagConstructors.FromJson(NullableJson)!.Used);
+        Assert.Equal(JsonSerializer.Deserialize<NullableFlagConstructors>(NullableJson)!.Used, NullableFlagConstructors.FromJson(NullableJson)!.Used);
+        Assert.Equal("nullable a x", NullableLetterConstructors.FromJson(NullableJson)!.Used);
+        Assert.Equal(JsonSerializer.Deserialize<NullableLetterConstructors>(NullableJson)!.Used, NullableLetterConstructors.FromJson(NullableJson)!.Used);
     }
 }

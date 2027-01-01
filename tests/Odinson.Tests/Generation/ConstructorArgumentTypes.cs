@@ -50,3 +50,38 @@ public partial class TwoConstructors
     [JsonIgnore]
     public string Used { get; }
 }
+
+// Nullable bool and char defaults unbox to bool and char, so without a cast another overload with the value type would win.
+[Json]
+public partial class NullableFlagConstructors
+{
+    public NullableFlagConstructors(string name, bool flag) => (Name, Flag, Used) = (name, flag, $"plain {name} {flag}");
+
+    [JsonConstructor]
+    public NullableFlagConstructors(string name, bool? flag = true) => (Name, Flag, Used) = (name, flag, $"nullable {name} {flag}");
+
+    public string Name { get; }
+
+    [JsonIgnore]
+    public bool? Flag { get; }
+
+    [JsonIgnore]
+    public string Used { get; }
+}
+
+[Json]
+public partial class NullableLetterConstructors
+{
+    public NullableLetterConstructors(string name, char letter) => (Name, Letter, Used) = (name, letter, $"plain {name} {letter}");
+
+    [JsonConstructor]
+    public NullableLetterConstructors(string name, char? letter = 'x') => (Name, Letter, Used) = (name, letter, $"nullable {name} {letter}");
+
+    public string Name { get; }
+
+    [JsonIgnore]
+    public char? Letter { get; }
+
+    [JsonIgnore]
+    public string Used { get; }
+}
