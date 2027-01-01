@@ -191,6 +191,25 @@ Both libraries stop at 64 levels, so 60 is close to the deepest that either of t
 [All numbers](benchmarks/README.md#records) include a thousand orders and objects inside
 objects, which Odinson reads up to 13.7 times faster.
 
+## In a real web server
+
+The JSON test of [HTTP Arena](https://github.com/http-arena/HttpArena), which compares web frameworks:
+each request takes items from a list, multiplies a price and sends the result as JSON. The server is
+ASP.NET Core on .NET 11, and only the JSON library changes. Both send the same bytes.
+
+| Requests a second | System.Text.Json | Odinson | |
+| --- | ---: | ---: | ---: |
+| Intel i7, 50 items in 8 KB | 29,900 | **57,100** | 1.9× |
+| Apple M1, 50 items in 8 KB | 90,400 | **153,000** | 1.7× |
+| Intel i7, 5 items | 79,700 | **103,300** | 1.3× |
+| Apple M1, 5 items | 229,800 | **272,700** | 1.2× |
+
+With 50 items the server needs 48% less processor time for each request on the i7, and 41% less on
+the M1. The more JSON a server sends, the more it gains. One that waits for a database gains less.
+
+[One small class](docs/usage.md#plug-odinson-into-a-server) is all it takes. Run the test yourself with
+[`measure-web-server.sh`](benchmarks/measure-web-server.sh).
+
 ## Measured against simdjson
 
 [simdjson](https://github.com/simdjson/simdjson) is the C++ library that made parsing
