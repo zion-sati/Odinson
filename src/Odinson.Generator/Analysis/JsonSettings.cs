@@ -18,5 +18,7 @@ internal sealed class JsonSettings(ITypeSymbol type, TypeList list)
 
     public bool UseStringEnumConverter => Named("UseStringEnumConverter") is true;
 
+    public bool UseRelaxedEscaping => Named("UseRelaxedEscaping") is true;
+
     private object? Named(string property) => _attribute.NamedArguments.FirstOrDefault(argument => argument.Key == property).Value.Value;
 }

@@ -23,9 +23,9 @@ internal sealed class ExtensionEmitter(CodeWriter code, TypeModel type)
     private readonly string _nullable = type.IsValueType ? type.TypeName : $"{type.TypeName}?";
 
     // The caller closes the class.
-    public void EmitStart(ValueReadEmitter reads, ValueWriteEmitter writes, ValueMethods methods)
+    public void EmitStart(ValueReadEmitter reads, ValueWriteEmitter writes, ValueMethods methods, Spelling spelling)
     {
-        var read = new ReadMethodEmitter(code, reads, type);
+        var read = new ReadMethodEmitter(code, reads, spelling, type);
         code.Line($"/// <summary>The JSON methods of a type that [assembly: Json(typeof(...))] lists.</summary>");
         code.Line("[global::Microsoft.CodeAnalysis.Embedded]");
         code.Open($"internal static class {type.Extensions}");
@@ -36,7 +36,7 @@ internal sealed class ExtensionEmitter(CodeWriter code, TypeModel type)
         if (type.Collection is { } collection)
             EmitWriteJson(methods.NameOf(collection));
         else
-            new WriteMethodEmitter(code, writes, type).Emit();
+            new WriteMethodEmitter(code, writes, spelling, type).Emit();
         code.Close();
         code.Line();
         if (type.Collection is { } elements)

@@ -59,7 +59,8 @@ internal static class CharacterEscaper
         return 1;
     }
 
-    private static byte Letter(char character) => character switch
+    // The letter of an escape of two characters, or 0.
+    public static byte Letter(char character) => character switch
     {
         '\\' => (byte)'\\',
         '\b' => (byte)'b',

@@ -6,6 +6,7 @@
     <IsPackable>false</IsPackable>
     <PublishAot>true</PublishAot>
     <OptimizationPreference>Speed</OptimizationPreference>
+    <DefineConstants Condition="'$(Escaping)' == 'Relaxed'">$(DefineConstants);RELAXED</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Odinson.NativeBenchmarks/WarmUp.cs" />

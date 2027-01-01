@@ -7,7 +7,7 @@ namespace Odinson.Generator.Emission;
 
 // Writes ReadJson, or ReadJsonMembers for a listed type, whose ReadJson finds out first which type comes. A type with a plain constructor is made first and then filled. Otherwise the values wait in variables
 // until all are read, and flags tell which ones came.
-internal sealed class ReadMethodEmitter(CodeWriter code, ValueReadEmitter values, TypeModel type)
+internal sealed class ReadMethodEmitter(CodeWriter code, ValueReadEmitter values, Spelling spelling, TypeModel type)
 {
     private const string Failed = "if (reader.Failed)";
     private const string ExtraMembers = "global::Odinson.Formats.JsonExtraMembers";
@@ -118,7 +118,7 @@ internal sealed class ReadMethodEmitter(CodeWriter code, ValueReadEmitter values
     {
         ulong filter = members.Aggregate(0UL, static (all, member) => NameFilter.Add(all, System.Text.Encoding.UTF8.GetBytes(member.JsonName)));
         code.Open("if (reader.StartObject())");
-        code.Line($"bool isFirst = reader.TryReadName({Literals.Utf8(Literals.Quote(members[0].JsonName))});");
+        code.Line($"bool isFirst = reader.TryReadName({Literals.Utf8(spelling.Quote(members[0].JsonName))});");
         code.Line("if (!isFirst)");
         code.Line("    reader.ReadName();");
         code.Line();
@@ -171,7 +171,7 @@ internal sealed class ReadMethodEmitter(CodeWriter code, ValueReadEmitter values
     // member's code goes on into the next one's if its name follows. For everything else the loop finds the member by its name.
     private void EmitFirst(MemberModel member)
     {
-        code.Line($"if (reader.TryReadName({Literals.Utf8(Literals.Quote(member.JsonName))}))");
+        code.Line($"if (reader.TryReadName({Literals.Utf8(spelling.Quote(member.JsonName))}))");
         code.Line($"    goto {_variables.Label(member)};");
         code.Line();
     }
@@ -185,7 +185,7 @@ internal sealed class ReadMethodEmitter(CodeWriter code, ValueReadEmitter values
             EmitMember(members[index]);
             if (index + 1 < members.Length)
             {
-                code.Line($"if (!reader.TryReadName({Literals.Utf8($",{Literals.Quote(members[index + 1].JsonName)}")}))");
+                code.Line($"if (!reader.TryReadName({Literals.Utf8($",{spelling.Quote(members[index + 1].JsonName)}")}))");
                 code.Line($"    {otherwise}");
             }
         }

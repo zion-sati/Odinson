@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Reads simdjson's twitter.json with Odinson, System.Text.Json and simdjson, a fast JSON parser for C++
 # (https://github.com/simdjson/simdjson), and writes what it read, in turn, the C# ones with the JIT and as Native AOT. All of
-# them have to get the same, also from what they wrote. Needs curl and a C++ compiler: g++, clang++ without it, or the one in CXX.
+# them have to get the same, also from what they wrote. The C# ones write with the usual escapes and with UseRelaxedEscaping, which
+# leaves text outside ASCII as it is, like simdjson. Needs curl and a C++ compiler: g++, clang++ without it, or the one in CXX.
 # ROUNDS says how often, SIMDJSON where simdjson.h, simdjson.cpp and twitter.json are, if they are there already.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/Odinson.SimdjsonBenchmarks"
@@ -35,17 +36,20 @@ fi
 
 compiler="${CXX:-$(command -v g++ || command -v clang++)}"
 "$compiler" -std=c++20 -O3 -march="$processor" -DNDEBUG -I "$files" "$here/simdjson.cpp" "$files/simdjson.cpp" -o "$work/simdjson"
-dotnet publish "$here" -c Release -o "$work/aot" --use-current-runtime -v q -nologo "${options[@]}" >&2
-dotnet build "$here" -c Release -o "$work/jit" -p:PublishAot=false -v q -nologo >&2
+for escaping in Usual Relaxed; do
+  dotnet publish "$here" -c Release -o "$work/aot-$escaping" --use-current-runtime -p:Escaping="$escaping" -v q -nologo "${options[@]}" >&2
+  dotnet build "$here" -c Release -o "$work/jit-$escaping" -p:PublishAot=false -p:Escaping="$escaping" -v q -nologo >&2
+done
 
 for ((round = 0; round < ${ROUNDS:-6}; round++)); do
   "$work/simdjson" checked "$files/twitter.json"
   "$work/simdjson" on-demand "$files/twitter.json"
   "$work/simdjson" write "$files/twitter.json"
-  for operation in read write; do
+  for run in 'Usual read' 'Usual write' 'Relaxed write'; do
+    read -r escaping operation <<< "$run"
     for library in Odinson SystemTextJson; do
-      echo "JIT: $(dotnet "$work/jit/Odinson.SimdjsonBenchmarks.dll" "$library" "$operation" "$files/twitter.json")"
-      echo "Native AOT: $("$work/aot/Odinson.SimdjsonBenchmarks" "$library" "$operation" "$files/twitter.json")"
+      echo "JIT: $(dotnet "$work/jit-$escaping/Odinson.SimdjsonBenchmarks.dll" "$library" "$operation" "$files/twitter.json")"
+      echo "Native AOT: $("$work/aot-$escaping/Odinson.SimdjsonBenchmarks" "$library" "$operation" "$files/twitter.json")"
     done
   done
 done | tee "$work/times"

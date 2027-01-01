@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Odinson.Benchmarks;
 
 namespace Odinson.SimdjsonBenchmarks;
@@ -33,9 +35,11 @@ internal static class Program
         }
 
         Tweets tweets = read(json);
+        var options = new JsonSerializerOptions { Encoder = Escaping.IsRelaxed ? JavaScriptEncoder.UnsafeRelaxedJsonEscaping : null };
+        JsonTypeInfo<Tweets> type = new TweetsContext(options).Tweets;
         Func<byte[]> write = library == "Odinson"
             ? () => tweets.ToJsonUtf8Bytes()
-            : () => JsonSerializer.SerializeToUtf8Bytes(tweets, TweetsContext.Default.Tweets);
+            : () => JsonSerializer.SerializeToUtf8Bytes(tweets, type);
         double time = Measure(() => write());
         byte[] written = write();
         Console.WriteLine($"{library} writing {written.Length} bytes in {time:F1} us, sum {Sum(read(written))}");

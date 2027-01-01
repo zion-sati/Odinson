@@ -26,6 +26,9 @@ public ref struct JsonWriter
     // Room for every number.
     private const int LongestNumber = 128;
 
+    // Of a string, before it asks for room again.
+    private const int LongestPart = 4096;
+
     private readonly IBufferWriter<byte>? _output;
     private Span<byte> _buffer;
     private int _position;
@@ -290,6 +293,73 @@ public ref struct JsonWriter
             _position += copied;
             text = text[copied..];
         }
+    }
+
+    /// <summary>Puts a string with no more escapes than System.Text.Json's UnsafeRelaxedJsonEscaping.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void PutRelaxedString(scoped ReadOnlySpan<char> text)
+    {
+        // Most strings are ASCII from start to end.
+        PutByte((byte)'"');
+        int copied = text is [< '\x80', ..] ? SafeText.Copy(text, _buffer[_position..]) : 0;
+        _position += copied;
+        if (copied < text.Length)
+            PutRelaxedRest(text[copied..]);
+        PutByte((byte)'"');
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void PutRelaxedRest(scoped ReadOnlySpan<char> text)
+    {
+        while (!text.IsEmpty && _error == JsonWriteError.None)
+        {
+            int length = Math.Min(text.Length, LongestPart);
+            int room = RelaxedText.RoomFor(length);
+            if (_output is not null)
+                Reserve(room);
+
+            // An output may hand out less than it was asked for, and Copy does not look.
+            int read = _buffer.Length - _position < room
+                ? PutShortRelaxed(text[..Math.Min(length, RelaxedText.Count)])
+                : PutRelaxed(text[..length]);
+            text = text[read..];
+            if (read < length && !text.IsEmpty && !RelaxedEscaper.IsPlain(text[0]))
+                text = text[PutRelaxedEscape(text)..];
+        }
+    }
+
+    /// <summary>The same for a string or null.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void PutRelaxedStringOrNull(string? text)
+    {
+        if (text is null)
+            PutRaw("null"u8);
+        else
+            PutRelaxedString(text);
+    }
+
+    private int PutRelaxed(scoped ReadOnlySpan<char> text)
+    {
+        int read = RelaxedText.Copy(text, ref _buffer[_position], out int written);
+        _position += written;
+        return read;
+    }
+
+    // Near the end of a buffer that does not grow: what is written must fit, and no more.
+    private int PutShortRelaxed(scoped ReadOnlySpan<char> text)
+    {
+        Span<byte> bytes = stackalloc byte[RelaxedText.RoomFor(RelaxedText.Count)];
+        int read = RelaxedText.Copy(text, ref bytes[0], out int written);
+        PutRaw(bytes[..written]);
+        return read;
+    }
+
+    private int PutRelaxedEscape(scoped ReadOnlySpan<char> text)
+    {
+        Span<byte> escape = stackalloc byte[CharacterEscaper.MaxLength];
+        int read = RelaxedEscaper.Escape(text, escape, out int length);
+        PutRaw(escape[..length]);
+        return read;
     }
 
     /// <summary>Puts a string or null.</summary>

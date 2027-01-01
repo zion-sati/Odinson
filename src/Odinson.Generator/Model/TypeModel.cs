@@ -52,6 +52,9 @@ internal sealed record TypeModel(string TypeName, string FileName, bool IsValueT
     // An object that contains itself is null there. Its objects and collections are only looked at if that can happen.
     public bool IgnoresCycles { get; init; }
 
+    // Its names and strings have as few escapes as possible.
+    public bool UsesRelaxedEscaping { get; init; }
+
     // Whether a base type is a [Json] type too, whose methods this one hides.
     public bool HidesBaseMethods { get; init; }
 }

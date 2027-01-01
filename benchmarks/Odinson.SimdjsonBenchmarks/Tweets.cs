@@ -3,14 +3,14 @@ using System.Text.Json.Serialization;
 namespace Odinson.SimdjsonBenchmarks;
 
 // The members that simdjson's own test reads. A tweet in the file has many more.
-[Json]
+[Json(UseRelaxedEscaping = Escaping.IsRelaxed)]
 public sealed partial class Tweets
 {
     [JsonPropertyName("statuses")]
     public List<Tweet> Statuses { get; set; } = [];
 }
 
-[Json]
+[Json(UseRelaxedEscaping = Escaping.IsRelaxed)]
 public sealed partial class Tweet
 {
     [JsonPropertyName("created_at")]
@@ -32,7 +32,7 @@ public sealed partial class Tweet
     public ulong FavoriteCount { get; set; }
 }
 
-[Json]
+[Json(UseRelaxedEscaping = Escaping.IsRelaxed)]
 public sealed partial class User
 {
     [JsonPropertyName("id")]

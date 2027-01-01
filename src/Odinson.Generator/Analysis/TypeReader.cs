@@ -76,6 +76,7 @@ internal sealed class TypeReader(Compilation compilation, CancellationToken canc
         {
             Extensions = extensions,
             Collection = collection,
+            UsesRelaxedEscaping = settings.UseRelaxedEscaping,
             IgnoresCycles = settings.ReferenceHandler == CycleReader.IgnoreCycles && collection.CanHoldObjects,
         };
     }
@@ -194,6 +195,7 @@ internal sealed class TypeReader(Compilation compilation, CancellationToken canc
             HidesListedWriting = listedBases.Length > 0,
             HidesListedReading = listedBases.Any(static level => !level.IsAbstract),
             HidesBaseMethods = Bases(type).Any(ValueClassifier.HasJsonAttribute),
+            UsesRelaxedEscaping = settings.UseRelaxedEscaping,
             IgnoresCycles = settings.ReferenceHandler == CycleReader.IgnoreCycles && members.Any(static item => item.Member is { Value.CanHoldObjects: true, Write: not WriteMode.Never }),
         };
     }

@@ -11,6 +11,7 @@
 | `[Json(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]` | Changes the names of all members. Also `SnakeCaseLower`, `SnakeCaseUpper`, `KebabCaseLower`, `KebabCaseUpper` |
 | `[Json(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]` | Leaves out null members of this type. Also `WhenWritingDefault`. See [For all members of a type](usage.md#for-all-members-of-a-type) |
 | `[Json(UseStringEnumConverter = true)]` | Writes the enums in its members by name. See [Enums by name](usage.md#enums-by-name) |
+| `[Json(UseRelaxedEscaping = true)]` | Writes the letters of all languages as they are, not as `\u` codes. Not for HTML. See [Text that isn't English](usage.md#text-that-isnt-english) |
 | `[Json(ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles)]` | Writes null for an object inside itself. See [Objects that contain themselves](usage.md#objects-that-contain-themselves) |
 
 `System.Text.Json.Serialization` has a class `JsonAttribute` too. The package makes `[Json]`
@@ -106,7 +107,9 @@ versions may add values, so give a `switch` a default case.
 | `static ValueTask WriteJsonLinesAsync(Stream output, IAsyncEnumerable<Order?> values, CancellationToken cancellationToken = default)` | A stream, one value on each line, while the values come |
 
 Everything outside ASCII is escaped, and so are `<`, `>`, `&`, `'`, `+` and `` ` ``, as
-System.Text.Json does it. The text is safe in HTML and any reader turns it back.
+System.Text.Json does it. The text is safe in HTML and any reader turns it back. A type with
+[`UseRelaxedEscaping`](usage.md#text-that-isnt-english) writes most of it as it is, also as a part
+of another type's JSON. Such text isn't safe in HTML.
 
 `ReadJson` and `WriteJson(ref JsonWriter)` are what generated types call for each other. You
 don't need them.

@@ -4,7 +4,7 @@ using Odinson.Generator.Model;
 namespace Odinson.Generator.Emission;
 
 // Writes WriteJson, or WriteJsonMembers for a listed type, which gets the member that says the type. As soon as one member is always written, the commas after it are known and part of the names.
-internal sealed class WriteMethodEmitter(CodeWriter code, ValueWriteEmitter values, TypeModel type)
+internal sealed class WriteMethodEmitter(CodeWriter code, ValueWriteEmitter values, Spelling spelling, TypeModel type)
 {
     private readonly NestingCalls _nesting = new(type.IgnoresCycles && !type.IsValueType);
     private readonly string _self = type.Self;
@@ -42,7 +42,7 @@ internal sealed class WriteMethodEmitter(CodeWriter code, ValueWriteEmitter valu
         if (type.ExtraMembers is { } extra)
         {
             string isFirst = certain >= 0 ? "false" : asks ? "isFirst" : "true";
-            code.Line($"global::Odinson.Formats.JsonExtraMembers.Write(ref writer, {_self}.{extra.ClrName}, isFirst: {isFirst});");
+            code.Line($"global::Odinson.Formats.JsonExtraMembers.{spelling.WriteExtraMembers}(ref writer, {_self}.{extra.ClrName}, isFirst: {isFirst});");
         }
 
         code.Line();
@@ -63,7 +63,7 @@ internal sealed class WriteMethodEmitter(CodeWriter code, ValueWriteEmitter valu
             WriteMode.WhenNotDefault => $"if (!global::System.Collections.Generic.EqualityComparer<{member.Value.TypeName}>.Default.Equals({expression}, default))",
             _ => "",
         });
-        string name = Literals.Quote(member.JsonName);
+        string name = spelling.Quote(member.JsonName);
         code.Line(comma switch
         {
             Comma.Never => $"writer.PutRaw({Literals.Utf8(name)});",

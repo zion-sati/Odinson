@@ -897,6 +897,55 @@ What to know:
   `page.WriteJson(ref writer)`.
 - A class with [a list of derived types](#derived-types) can't be listed. It needs `[Json]`.
 
+## Text that isn't English
+
+Odinson writes every character outside ASCII as a `\u` code, as System.Text.Json does by default. A
+Japanese, Arabic or Russian text gets two to three times as long that way, and nobody can read
+it in a log. `UseRelaxedEscaping` writes the letters as they are:
+
+```csharp
+using Odinson;
+
+Console.WriteLine(new Dish { Name = "寿司", Note = "très bon & < 10 €" }.ToJson());
+Console.WriteLine(new PlainDish { Name = "寿司", Note = "très bon & < 10 €" }.ToJson());
+
+[Json]
+public partial class Dish
+{
+    public string Name { get; set; } = "";
+    public string Note { get; set; } = "";
+}
+
+[Json(UseRelaxedEscaping = true)]
+public partial class PlainDish
+{
+    public string Name { get; set; } = "";
+    public string Note { get; set; } = "";
+}
+```
+
+```text
+{"Name":"\u5BFF\u53F8","Note":"tr\u00E8s bon \u0026 \u003C 10 \u20AC"}
+{"Name":"寿司","Note":"très bon & < 10 €"}
+```
+
+> [!WARNING]
+> Never put such JSON into an HTML page or a `<script>` element as it is. `<`, `>`, `&` and `'`
+> are no longer escaped, so a text from a user could end the element and run as code. Use it
+> where the JSON goes to a program: in an API that answers with `application/json`, a file, a
+> queue or a log.
+>
+> This also counts for a type without the setting that has a member of such a type: that part
+> isn't escaped. In System.Text.Json the encoder of the outer call decides for everything.
+
+- It is what `JavaScriptEncoder.UnsafeRelaxedJsonEscaping` does in System.Text.Json, character for
+  character. So emoji and all other characters above U+FFFF stay `\u` codes, and so do control
+  characters, unusual spaces and characters that Unicode hasn't assigned.
+- It counts for the strings, names, dictionary keys and enum names of the type itself. Types of
+  its members decide for themselves. A `JsonAny` and what a converter writes are escaped as always.
+- Reading doesn't change. Every reader of JSON understands both.
+- A program that never uses it has none of its code.
+
 ## Objects that contain themselves
 
 A child that knows its parent makes a cycle: the parent has the child, and the child has the

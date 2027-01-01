@@ -66,7 +66,8 @@ True
 | `NumberHandling` | [`[JsonNumberHandling]`](usage.md#numbers-in-strings) on the type or the member |
 | `AllowTrailingCommas`, `ReadCommentHandling` | Not there. [Clean the text first](#comments-and-indented-json), such as that of a settings file |
 | `WriteIndented` | Not there. [Indent the finished JSON](#comments-and-indented-json) where a person reads it |
-| `PropertyNameCaseInsensitive`, `Encoder` | Not there. Stay with System.Text.Json where you need them |
+| `Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping` | [`[Json(UseRelaxedEscaping = true)]`](usage.md#text-that-isnt-english) on each type that it is for. The output is the same. Other encoders aren't there |
+| `PropertyNameCaseInsensitive` | Not there. Stay with System.Text.Json where you need it |
 | `ReferenceHandler.IgnoreCycles` | `[Json(ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles)]` on [the types that can be part of a cycle](usage.md#objects-that-contain-themselves) |
 | `ReferenceHandler.Preserve` | Not there, and an error when you build. Stay with System.Text.Json for documents with `$id` and `$ref` |
 | `JsonSerializerDefaults.Web`, which ASP.NET Core uses | `CamelCase` naming, and [`[JsonNumberHandling]`](usage.md#numbers-in-strings) to read a number in a string. Names are still compared exactly |

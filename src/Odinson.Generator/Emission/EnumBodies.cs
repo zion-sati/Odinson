@@ -6,7 +6,7 @@ using Odinson.Generator.Model;
 namespace Odinson.Generator.Emission;
 
 // Writes what the methods for enums by name do. Suffix is what the library's methods for one place of a value end in.
-internal sealed class EnumBodies(CodeWriter code, string suffix) : IValueBodies
+internal sealed class EnumBodies(CodeWriter code, Spelling spelling, string suffix) : IValueBodies
 {
     // With fewer names, one after the other is as fast.
     private const int LeastPlaced = 8;
@@ -17,7 +17,7 @@ internal sealed class EnumBodies(CodeWriter code, string suffix) : IValueBodies
         code.Line($"return unchecked(({value.TypeName}){Library}.Read{suffix}(ref reader, {Names(value.Names!, static name => name)}{Places(value.Names!, static name => NameHash.Mix(Encoding.UTF8.GetBytes(name.Text)))}));");
 
     public void EmitWrite(ValueModel value) =>
-        code.Line($"{Library}.Put{suffix}(ref writer, unchecked((ulong)values), {Names(value.Names!, Literals.Escape)}{(GoUpByOne(value.Names!) ? "" : Places(value.Names!, static name => name.Value))});");
+        code.Line($"{Library}.Put{suffix}(ref writer, unchecked((ulong)values), {Names(value.Names!, spelling.Escape)}{(GoUpByOne(value.Names!) ? "" : Places(value.Names!, static name => name.Value))});");
 
     private static string Names(EnumModel model, System.Func<string, string> spell)
     {

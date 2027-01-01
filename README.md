@@ -207,18 +207,23 @@ and then writes them as JSON.
 | System.Text.Json, Native AOT | 1,050 µs | 1,600 µs |
 | simdjson on demand, skipped parts not checked | 148 µs | 213 µs |
 
-| Write the tweets | Apple M1 | Intel i7 |
+| Write the same 82 KB | Apple M1 | Intel i7 |
 | --- | ---: | ---: |
-| simdjson in C++, 82 KB | 24 µs | 124 µs |
-| **Odinson, JIT, 131 KB** | **58 µs** | **139 µs** |
-| **Odinson, Native AOT, 131 KB** | **67 µs** | **150 µs** |
-| System.Text.Json, JIT, 131 KB | 126 µs | 260 µs |
-| System.Text.Json, Native AOT, 131 KB | 166 µs | 220 µs |
+| simdjson in C++ | 24 µs | 124 µs |
+| **Odinson, JIT** | **33 µs** | **52 µs** |
+| **Odinson, Native AOT** | **38 µs** | **57 µs** |
+| System.Text.Json, JIT | 65 µs | 143 µs |
+| System.Text.Json, Native AOT | 77 µs | 168 µs |
 
 simdjson was compiled with gcc and `-O3`: 15.3 on the M1, 15.2 on the i7.
 
-Writing, simdjson is ahead, and far ahead on the M1. Odinson writes text outside ASCII as `\u`
-escapes, as System.Text.Json does by default, so it writes more bytes for the same tweets.
+Writing, Odinson is more than twice as fast as simdjson on the i7. On the M1 simdjson is ahead:
+it copies text that is UTF-8 already, and it writes into memory it has, where the C# libraries
+return a new array. Here both of them write the letters as they are, as simdjson does. In
+Odinson that is [`UseRelaxedEscaping`](docs/usage.md#text-that-isnt-english). They write 82,118
+bytes and simdjson 81,927, because they still escape the emoji. By default both escape them as `\u`
+codes, which makes 131 KB of the same tweets. Odinson then takes 58 µs on the M1 and 139 µs on
+the i7 with the JIT, and System.Text.Json 126 µs and 260 µs.
 
 Why doesn't Odinson read as fast?
 

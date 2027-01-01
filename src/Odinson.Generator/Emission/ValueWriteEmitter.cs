@@ -4,7 +4,7 @@ using Odinson.Generator.Model;
 namespace Odinson.Generator.Emission;
 
 // The statements that write a value.
-internal sealed class ValueWriteEmitter(CodeWriter code, ValueMethods methods)
+internal sealed class ValueWriteEmitter(CodeWriter code, ValueMethods methods, Spelling spelling)
 {
     private const string Formats = "global::Odinson.Formats.JsonFormat";
     private const string Null = "writer.PutRaw(\"null\"u8);";
@@ -14,7 +14,7 @@ internal sealed class ValueWriteEmitter(CodeWriter code, ValueMethods methods)
     {
         if (value.Kind == ValueKind.String)
         {
-            code.Line($"writer.PutStringOrNull({expression});");
+            code.Line($"writer.{spelling.PutStringOrNull}({expression});");
             return;
         }
 
@@ -42,15 +42,16 @@ internal sealed class ValueWriteEmitter(CodeWriter code, ValueMethods methods)
         ValueKind.Single => $"writer.PutSingle({expression});",
         ValueKind.Double => $"writer.PutDouble({expression});",
         ValueKind.Decimal => $"writer.PutDecimal({expression});",
-        ValueKind.String => $"writer.PutString({expression});",
+        ValueKind.String => $"writer.{spelling.PutString}({expression});",
         ValueKind.Enum => $"writer.{(value.Element!.Kind <= ValueKind.Int64 ? "PutSigned" : "PutUnsigned")}(({value.Element.TypeName}){expression});",
         ValueKind.JsonType when value.Extensions is not null => $"global::{value.Extensions}.WriteJson({expression}, ref writer);",
         ValueKind.JsonType => $"{expression}.WriteJson(ref writer);",
         ValueKind.Array or ValueKind.List or ValueKind.Set or ValueKind.Dictionary or ValueKind.Converted or ValueKind.NamedEnum or ValueKind.EnumKey => $"Write{methods.NameOf(value)}(ref writer, {expression});",
-        ValueKind.Char or ValueKind.Guid or ValueKind.DateTime or ValueKind.DateTimeOffset or ValueKind.DateOnly or ValueKind.TimeOnly or
+        ValueKind.Char => spelling.PutChar(expression),
+        ValueKind.Guid or ValueKind.DateTime or ValueKind.DateTimeOffset or ValueKind.DateOnly or ValueKind.TimeOnly or
             ValueKind.TimeSpan or ValueKind.Bytes => $"{Formats}.Put{value.Kind}(ref writer, {expression});",
-        ValueKind.Uri => $"writer.PutString({expression}.OriginalString);",
-        ValueKind.Version => $"writer.PutString({expression}.ToString());",
+        ValueKind.Uri => $"writer.{spelling.PutString}({expression}.OriginalString);",
+        ValueKind.Version => $"writer.{spelling.PutString}({expression}.ToString());",
         ValueKind.Nullable => PresentOf(value.Element!, expression),
         _ => throw new ArgumentOutOfRangeException(nameof(value), value.Kind, null),
     });
@@ -59,7 +60,7 @@ internal sealed class ValueWriteEmitter(CodeWriter code, ValueMethods methods)
     private string PresentOf(ValueModel element, string expression)
     {
         var inner = new CodeWriter();
-        new ValueWriteEmitter(inner, methods).WritePresent(element, expression);
+        new ValueWriteEmitter(inner, methods, spelling).WritePresent(element, expression);
         return inner.ToString().Trim();
     }
 }

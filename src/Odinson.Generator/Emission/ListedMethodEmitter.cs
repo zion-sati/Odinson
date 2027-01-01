@@ -6,7 +6,7 @@ namespace Odinson.Generator.Emission;
 
 // Writes ReadJson and WriteJson of a type that has a list of derived types or is in one. With a list they choose the
 // type's own methods for members or those of a derived type. Without one there is nothing to choose.
-internal sealed class ListedMethodEmitter(CodeWriter code, TypeModel type)
+internal sealed class ListedMethodEmitter(CodeWriter code, Spelling spelling, TypeModel type)
 {
     private const string Kind = "global::Odinson.Formats.JsonKind";
     private const string Nothing = "return default!;";
@@ -99,7 +99,7 @@ internal sealed class ListedMethodEmitter(CodeWriter code, TypeModel type)
 
     private string Member(DerivedTypeModel? item) => item is not { HasName: true }
         ? "default"
-        : Literals.Utf8(Literals.Quote(_memberName) + (item.Text is null ? Number(item) : $"\"{Literals.Escape(item.Text)}\""));
+        : Literals.Utf8(spelling.Quote(_memberName) + (item.Text is null ? Number(item) : $"\"{spelling.Escape(item.Text)}\""));
 
     private static string Number(DerivedTypeModel item) => item.Number!.Value.ToString(CultureInfo.InvariantCulture);
 }

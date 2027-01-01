@@ -146,11 +146,18 @@ that has no list and is in none has the same code as before.
 
 Naming is a setting of the type:
 `[Json(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]`. The names are made when you build,
-so it costs nothing at run time. `UseStringEnumConverter = true` is the other one. As the
+so it costs nothing at run time. `UseStringEnumConverter = true` is the second one. As the
 option of that name in System.Text.Json, it comes before a converter on the enum and after
 one on the member.
 
-`ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles` is the third. The generated code
+`UseRelaxedEscaping = true` is the third. The strings of such a type go through a method of their
+own, so nothing changes for other types, and a program without one has none of its code. The
+rule is System.Text.Json's `UnsafeRelaxedJsonEscaping`, one bit for each character. Alike pages of
+256 characters are there once, so the table takes 1.8 KB. The text is turned into UTF-8 16
+characters at a time, in any mix of those that take one, two and three bytes. Another table of
+1.4 KB says how to put their bytes together. Names are written with the same rule when you build.
+
+`ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles` is the fourth. The generated code
 then tells the writer which objects and collections are open, and the writer keeps one place
 for each level, so nothing is looked up in a table. A type without the setting has the same
 code as before. The generator walks the types that a type contains: where a cycle is possible,

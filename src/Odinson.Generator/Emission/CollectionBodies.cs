@@ -4,7 +4,7 @@ using Odinson.Generator.Model;
 namespace Odinson.Generator.Emission;
 
 // Writes what the methods for collections do.
-internal sealed class CollectionBodies(CodeWriter code, ValueReadEmitter reads, ValueWriteEmitter writes, bool ignoresCycles) : IValueBodies
+internal sealed class CollectionBodies(CodeWriter code, ValueReadEmitter reads, ValueWriteEmitter writes, Spelling spelling, bool ignoresCycles) : IValueBodies
 {
     private const string Generic = "global::System.Collections.Generic";
 
@@ -76,7 +76,7 @@ internal sealed class CollectionBodies(CodeWriter code, ValueReadEmitter reads, 
     {
         if (key.Kind == ValueKind.String)
         {
-            code.Line("writer.PutString(item.Key);");
+            code.Line($"writer.{spelling.PutString}(item.Key);");
             code.Line("writer.PutRaw(\":\"u8);");
             return;
         }

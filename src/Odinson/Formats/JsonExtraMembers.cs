@@ -40,4 +40,20 @@ public static class JsonExtraMembers
             value.WriteJson(ref writer);
         }
     }
+
+    /// <summary>The same for a type with UseRelaxedEscaping.</summary>
+    public static void WriteRelaxed(ref JsonWriter writer, IEnumerable<KeyValuePair<string, JsonAny>>? members, bool isFirst)
+    {
+        if (members is null)
+            return;
+        foreach ((string name, JsonAny value) in members)
+        {
+            if (!isFirst)
+                writer.PutRaw(","u8);
+            isFirst = false;
+            writer.PutRelaxedString(name);
+            writer.PutRaw(":"u8);
+            value.WriteJson(ref writer);
+        }
+    }
 }
