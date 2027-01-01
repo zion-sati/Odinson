@@ -14,10 +14,10 @@ internal sealed class EnumBodies(CodeWriter code, string suffix) : IValueBodies
     private const string Library = "global::Odinson.Formats.JsonEnum";
 
     public void EmitRead(ValueModel value) =>
-        code.Line($"return unchecked(({value.TypeName}){Library}.Read{suffix}(ref reader, {Names(value.Names!, static name => name)}{Places(value.Names!)}));");
+        code.Line($"return unchecked(({value.TypeName}){Library}.Read{suffix}(ref reader, {Names(value.Names!, static name => name)}{Places(value.Names!, static name => NameHash.Mix(Encoding.UTF8.GetBytes(name.Text)))}));");
 
     public void EmitWrite(ValueModel value) =>
-        code.Line($"{Library}.Put{suffix}(ref writer, unchecked((ulong)values), {Names(value.Names!, Literals.Escape)});");
+        code.Line($"{Library}.Put{suffix}(ref writer, unchecked((ulong)values), {Names(value.Names!, Literals.Escape)}{(GoUpByOne(value.Names!) ? "" : Places(value.Names!, static name => name.Value))});");
 
     private static string Names(EnumModel model, System.Func<string, string> spell)
     {
@@ -32,16 +32,20 @@ internal sealed class EnumBodies(CodeWriter code, string suffix) : IValueBodies
             $"{model.Maximum}, {(model.IsSigned ? "true" : "false")}, {(model.CanCombine ? "true" : "false")})";
     }
 
-    // Where the reader looks for each name: at the place that its bytes give, or the next free one. Of some multipliers, the one
+    // Then the value itself says where its name is.
+    private static bool GoUpByOne(EnumModel model) =>
+        !model.CanCombine && model.Names.Select(static (name, index) => unchecked(name.Value - (ulong)index)).Distinct().Count() < 2;
+
+    // Where a name is looked for: at the place that its bytes or its value give, or the next free one. Of some multipliers, the one
     // that leaves the most names at their own place is taken. They are always the same, and so is the program.
-    private static string Places(EnumModel model)
+    private static string Places(EnumModel model, System.Func<EnumNameModel, ulong> mix)
     {
         if (model.Names.Count < LeastPlaced || model.Names.Count > ushort.MaxValue)
             return "";
 
-        (byte[] Name, ushort Number)[] names = [.. model.Names.Select(static (name, index) => (Encoding.UTF8.GetBytes(name.Text), (ushort)(index + 1)))];
+        ulong[] mixed = [.. model.Names.Select(mix)];
         int shift = 63;
-        while (1 << (64 - shift) < names.Length * 2)
+        while (1 << (64 - shift) < mixed.Length * 2)
             shift--;
 
         ushort[] best = [];
@@ -54,12 +58,12 @@ internal sealed class EnumBodies(CodeWriter code, string suffix) : IValueBodies
             ulong multiplier = state | 1;
             var places = new ushort[1 << (64 - shift)];
             int moves = 0;
-            foreach ((byte[] name, ushort number) in names)
+            for (int i = 0; i < mixed.Length; i++)
             {
-                int place = NameHash.PlaceOf(name, multiplier, shift);
+                int place = NameHash.PlaceOf(mixed[i], multiplier, shift);
                 for (; places[place] != 0; place = (place + 1) & (places.Length - 1))
                     moves++;
-                places[place] = number;
+                places[place] = (ushort)(i + 1);
             }
 
             if (moves < fewestMoves)

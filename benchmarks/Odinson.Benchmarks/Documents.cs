@@ -32,6 +32,10 @@ internal static class Documents
 
     public static MessagePage Messages { get; } = MessagePage.FromJson(SampleMessages.Create())!;
 
+    public static CurrencyList Currencies { get; } = SampleCodes.CreateCurrencies();
+
+    public static CountryList Countries { get; } = SampleCodes.CreateCountries();
+
     private static Order CreateOrder(int id) => new(
         id, $"Customer {id}", new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero).AddMinutes(id), 12.95m * id, id % 3 == 0,
         [.. Enumerable.Range(1, LineCount).Select(line => new OrderLine($"SKU-{id}-{line}", line % 4 == 0 ? "Käse \"mild\"" : "Plain thing", line, 1.25m * line, line % 2 == 0 ? null : line / 8.0))],

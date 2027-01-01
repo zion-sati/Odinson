@@ -17,6 +17,8 @@ internal sealed class Operations
     private readonly byte[] _chain = Documents.Chain.ToJsonUtf8Bytes();
     private readonly byte[] _tree = Documents.Tree.ToJsonUtf8Bytes();
     private readonly byte[] _messages = SampleMessages.Create();
+    private readonly byte[] _currencies = Documents.Currencies.ToJsonUtf8Bytes();
+    private readonly byte[] _countries = Documents.Countries.ToJsonUtf8Bytes();
     private readonly byte[] _accountInOtherOrder = OtherOrder.Of(Documents.Account.ToJsonUtf8Bytes());
     private readonly ArrayBufferWriter<byte> _output = new(OutputSize);
     private readonly Utf8JsonWriter _writer;
@@ -58,6 +60,14 @@ internal sealed class Operations
     public MessagePage? ReadMessagesSystemTextJson() => JsonSerializer.Deserialize(_messages, MessageContext.Default.MessagePage);
 
     public MessagePage? ReadMessagesOdinson() => MessagePage.FromJson(_messages);
+
+    public CurrencyList? ReadCurrenciesSystemTextJson() => JsonSerializer.Deserialize(_currencies, CodeContext.Default.CurrencyList);
+
+    public CurrencyList? ReadCurrenciesOdinson() => CurrencyList.FromJson(_currencies);
+
+    public CountryList? ReadCountriesSystemTextJson() => JsonSerializer.Deserialize(_countries, CodeContext.Default.CountryList);
+
+    public CountryList? ReadCountriesOdinson() => CountryList.FromJson(_countries);
 
     public int WriteEventSystemTextJson() => Write(Documents.Event, DocumentContext.Default.Event);
 
@@ -137,6 +147,24 @@ internal sealed class Operations
     {
         _output.ResetWrittenCount();
         Documents.Messages.WriteJson(_output);
+        return _output.WrittenCount;
+    }
+
+    public int WriteCurrenciesSystemTextJson() => Write(Documents.Currencies, CodeContext.Default.CurrencyList);
+
+    public int WriteCurrenciesOdinson()
+    {
+        _output.ResetWrittenCount();
+        Documents.Currencies.WriteJson(_output);
+        return _output.WrittenCount;
+    }
+
+    public int WriteCountriesSystemTextJson() => Write(Documents.Countries, CodeContext.Default.CountryList);
+
+    public int WriteCountriesOdinson()
+    {
+        _output.ResetWrittenCount();
+        Documents.Countries.WriteJson(_output);
         return _output.WrittenCount;
     }
 

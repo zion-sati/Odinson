@@ -19,7 +19,8 @@ count() { # operation times
 for operation in ReadEvent:200000 WriteEvent:200000 ReadOrder:5000 WriteOrder:5000 \
     ReadAccount:200 ReadAccountInOtherOrder:200 WriteAccount:200 ReadDiscussion:400 WriteDiscussion:400 \
     ReadChain:2000 WriteChain:2000 ReadTree:20 WriteTree:20 WriteDepartments:400 \
-    ReadMessages:100 WriteMessages:100 ReadCatalog:5 WriteCatalog:5; do
+    ReadMessages:100 WriteMessages:100 ReadCurrencies:40 WriteCurrencies:40 ReadCountries:40 WriteCountries:40 \
+    ReadCatalog:5 WriteCatalog:5; do
   for library in SystemTextJson Odinson; do
     name="${operation%%:*}$library" times="${operation##*:}"
     few=$(count "$name" "$times")

@@ -40,5 +40,8 @@ internal static class NameHash
     }
 
     // One of 2 to the power of 64 - shift places.
-    public static int PlaceOf(ReadOnlySpan<byte> name, ulong multiplier, int shift) => (int)(unchecked(Mix(name) * multiplier) >> shift);
+    public static int PlaceOf(ReadOnlySpan<byte> name, ulong multiplier, int shift) => PlaceOf(Mix(name), multiplier, shift);
+
+    // The same for the value of a name.
+    public static int PlaceOf(ulong value, ulong multiplier, int shift) => (int)(unchecked(value * multiplier) >> shift);
 }

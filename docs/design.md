@@ -127,7 +127,8 @@ for a static converter or `JsonStringEnumConverter`. Any other System.Text.Json 
 where each one ends, and the values into the program as constant data. Reading compares
 the name with those of the same length. For an enum with eight names or more, the generator also
 works out a place for each one, so the reader goes straight to it, and the time
-doesn't grow with the enum. Only what isn't found goes the long way:
+doesn't grow with the enum. Writing does the same with the values, unless they go up one by one:
+then the value itself says where its name is. Only what isn't found goes the long way:
 another case, white space, several names, a number. The spelling with escapes is worked
 out while building too.
 

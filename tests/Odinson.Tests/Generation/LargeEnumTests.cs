@@ -94,6 +94,14 @@ public sealed class LargeEnumTests
     [InlineData("a name of more than sixteen bytes", 0xA6F234F001CFEEB9UL)]
     [InlineData("é", 0x11FAD07D25EF165DUL)]
     public void TheHashNeverChanges(string name, ulong expected) => Assert.Equal(expected, NameHash.Mix(Encoding.UTF8.GetBytes(name)));
+
+    [Theory]
+    [InlineData(0UL, 1794984045769886575UL, 60, 0)]
+    [InlineData(724UL, 1794984045769886575UL, 58, 28)]
+    [InlineData(18446744073709551615UL, 1794984045769886575UL, 58, 57)]
+    [InlineData(9223372036854775808UL, 10346034117385188871UL, 56, 128)]
+    [InlineData(123456789012345UL, 10346034117385188871UL, 48, 34175)]
+    public void TheirPlacesNeverChangeEither(ulong value, ulong multiplier, int shift, int expected) => Assert.Equal(expected, NameHash.PlaceOf(value, multiplier, shift));
 }
 
 // Names that share their start and differ in the last bytes.
