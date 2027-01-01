@@ -17,20 +17,67 @@ public static class JsonEnum
         return Parse(ref reader, reader.ReadText(), names);
     }
 
+    /// <summary>Reads the same where an enum has many names.</summary>
+    /// <param name="reader">The reader.</param>
+    /// <param name="names">The names.</param>
+    /// <param name="places">Where each name is found. Their count is a power of two, and at least half are free.</param>
+    /// <param name="multiplier">What the places were worked out with.</param>
+    public static ulong Read(ref JsonReader reader, scoped JsonEnumNames names, scoped ReadOnlySpan<ushort> places, ulong multiplier)
+    {
+        if (!reader.IsAtString())
+            return Read(ref reader, names);
+        ReadOnlySpan<byte> text = reader.ReadText();
+        return names.TryFind(text, places, multiplier, out ulong value) ? value : ParseUnusual(ref reader, text, names, places, multiplier);
+    }
+
+    /// <summary>Reads the same as the name of a member and its colon, where an enum has many names.</summary>
+    /// <param name="reader">The reader.</param>
+    /// <param name="names">The names.</param>
+    /// <param name="places">Where each name is found. Their count is a power of two, and at least half are free.</param>
+    /// <param name="multiplier">What the places were worked out with.</param>
+    public static ulong ReadKey(ref JsonReader reader, scoped JsonEnumNames names, scoped ReadOnlySpan<ushort> places, ulong multiplier)
+    {
+        ReadOnlySpan<byte> text = reader.ReadKeyText();
+        return names.TryFind(text, places, multiplier, out ulong value) ? value : ParseUnusual(ref reader, text, names, places, multiplier);
+    }
+
     /// <summary>Reads the same as the name of a member and its colon.</summary>
     public static ulong ReadKey(ref JsonReader reader, scoped JsonEnumNames names) => Parse(ref reader, reader.ReadKeyText(), names);
 
     /// <summary>Writes the value's name, the names that it consists of, or a number. The names are escaped already.</summary>
     public static void Put(ref JsonWriter writer, ulong value, scoped JsonEnumNames names)
     {
-        if (!TryPutNames(ref writer, value, names))
+        if (!TryPutNames(ref writer, value, names, names.IndexOf(value)))
+            PutNumber(ref writer, value, names);
+    }
+
+    /// <summary>Writes the same where an enum has many names, and their values don't go up one by one.</summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="names">The names.</param>
+    /// <param name="places">Where the name of each value is found. Their count is a power of two, and at least half are free.</param>
+    /// <param name="multiplier">What the places were worked out with.</param>
+    public static void Put(ref JsonWriter writer, ulong value, scoped JsonEnumNames names, scoped ReadOnlySpan<ushort> places, ulong multiplier)
+    {
+        if (!TryPutNames(ref writer, value, names, names.IndexOf(value, places, multiplier)))
             PutNumber(ref writer, value, names);
     }
 
     /// <summary>Writes the same as the name of a member and its colon.</summary>
-    public static void PutKey(ref JsonWriter writer, ulong value, scoped JsonEnumNames names)
+    public static void PutKey(ref JsonWriter writer, ulong value, scoped JsonEnumNames names) => PutKey(ref writer, value, names, names.IndexOf(value));
+
+    /// <summary>Writes the same as the name of a member and its colon, where an enum has many names and their values don't go up one by one.</summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="names">The names.</param>
+    /// <param name="places">Where the name of each value is found. Their count is a power of two, and at least half are free.</param>
+    /// <param name="multiplier">What the places were worked out with.</param>
+    public static void PutKey(ref JsonWriter writer, ulong value, scoped JsonEnumNames names, scoped ReadOnlySpan<ushort> places, ulong multiplier) =>
+        PutKey(ref writer, value, names, names.IndexOf(value, places, multiplier));
+
+    private static void PutKey(ref JsonWriter writer, ulong value, scoped JsonEnumNames names, int index)
     {
-        if (!TryPutNames(ref writer, value, names))
+        if (!TryPutNames(ref writer, value, names, index))
         {
             writer.PutRaw("\""u8);
             PutNumber(ref writer, value, names);
@@ -40,26 +87,28 @@ public static class JsonEnum
         writer.PutRaw(":"u8);
     }
 
-    private static ulong Parse(ref JsonReader reader, ReadOnlySpan<byte> text, scoped JsonEnumNames names)
+    private static ulong Parse(ref JsonReader reader, ReadOnlySpan<byte> text, scoped JsonEnumNames names) =>
+        names.TryFind(text, out ulong value) ? value : ParseUnusual(ref reader, text, names, default, 0);
+
+    // What is not a name as it stands. There may be no places.
+    private static ulong ParseUnusual(ref JsonReader reader, ReadOnlySpan<byte> text, scoped JsonEnumNames names, scoped ReadOnlySpan<ushort> places, ulong multiplier)
     {
-        if (names.TryFind(text, out ulong value))
-            return value;
         text = Trim(text);
-        if (TryParseNames(text, names, out value) || TryParseNumber(text, names, out value))
+        if (TryParseNames(text, names, places, multiplier, out ulong value) || TryParseNumber(text, names, out value))
             return value;
         reader.FailValue();
         return 0;
     }
 
     // Even one name with a comma after it.
-    private static bool TryParseNames(ReadOnlySpan<byte> text, scoped JsonEnumNames names, out ulong value)
+    private static bool TryParseNames(ReadOnlySpan<byte> text, scoped JsonEnumNames names, scoped ReadOnlySpan<ushort> places, ulong multiplier, out ulong value)
     {
         value = 0;
         do
         {
             int comma = text.IndexOf((byte)',');
             ReadOnlySpan<byte> name = Trim(comma < 0 ? text : text[..comma]);
-            if (!names.TryFind(name, out ulong part) && !names.TryFindInAnyCase(name, out part))
+            if (!(places.IsEmpty ? names.TryFind(name, out ulong part) : names.TryFind(name, places, multiplier, out part)) && !names.TryFindInAnyCase(name, out part))
                 return false;
             value |= part;
             text = comma < 0 ? default : Trim(text[(comma + 1)..]);
@@ -93,17 +142,15 @@ public static class JsonEnum
         return text;
     }
 
-    private static bool TryPutNames(ref JsonWriter writer, ulong value, scoped JsonEnumNames names)
+    // The index is that of the value's own name, or -1.
+    private static bool TryPutNames(ref JsonWriter writer, ulong value, scoped JsonEnumNames names, int index)
     {
-        for (int i = 0; i < names.Count; i++)
+        if (index >= 0)
         {
-            if (names.ValueAt(i) == value)
-            {
-                writer.PutRaw("\""u8);
-                writer.PutRaw(names.NameAt(i));
-                writer.PutRaw("\""u8);
-                return true;
-            }
+            writer.PutRaw("\""u8);
+            writer.PutRaw(names.NameAt(index));
+            writer.PutRaw("\""u8);
+            return true;
         }
 
         if (value == 0 || !names.CanCombine || Without(value, names) != 0)

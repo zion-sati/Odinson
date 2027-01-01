@@ -24,6 +24,10 @@ internal static class Allocations
         PrintWrite("WriteDepartments", 1000, operations.WriteDepartmentsSystemTextJson, operations.WriteDepartmentsOdinson);
         PrintRead("ReadMessages", 500, operations.ReadMessagesSystemTextJson, operations.ReadMessagesOdinson);
         PrintWrite("WriteMessages", 500, operations.WriteMessagesSystemTextJson, operations.WriteMessagesOdinson);
+        PrintRead("ReadCurrencies", 100, operations.ReadCurrenciesSystemTextJson, operations.ReadCurrenciesOdinson);
+        PrintWrite("WriteCurrencies", 100, operations.WriteCurrenciesSystemTextJson, operations.WriteCurrenciesOdinson);
+        PrintRead("ReadCountries", 100, operations.ReadCountriesSystemTextJson, operations.ReadCountriesOdinson);
+        PrintWrite("WriteCountries", 100, operations.WriteCountriesSystemTextJson, operations.WriteCountriesOdinson);
         PrintRead("ReadCatalog", 20, operations.ReadCatalogSystemTextJson, operations.ReadCatalogOdinson);
         PrintWrite("WriteCatalog", 20, operations.WriteCatalogSystemTextJson, operations.WriteCatalogOdinson);
         return 0;

@@ -120,4 +120,28 @@ public class JsonBenchmarks
 
     [Benchmark, BenchmarkCategory("Write messages")]
     public int WriteMessagesOdinson() => _operations.WriteMessagesOdinson();
+
+    [Benchmark(Baseline = true), BenchmarkCategory("Read currencies")]
+    public CurrencyList? ReadCurrenciesSystemTextJson() => _operations.ReadCurrenciesSystemTextJson();
+
+    [Benchmark, BenchmarkCategory("Read currencies")]
+    public CurrencyList? ReadCurrenciesOdinson() => _operations.ReadCurrenciesOdinson();
+
+    [Benchmark(Baseline = true), BenchmarkCategory("Write currencies")]
+    public int WriteCurrenciesSystemTextJson() => _operations.WriteCurrenciesSystemTextJson();
+
+    [Benchmark, BenchmarkCategory("Write currencies")]
+    public int WriteCurrenciesOdinson() => _operations.WriteCurrenciesOdinson();
+
+    [Benchmark(Baseline = true), BenchmarkCategory("Read countries")]
+    public CountryList? ReadCountriesSystemTextJson() => _operations.ReadCountriesSystemTextJson();
+
+    [Benchmark, BenchmarkCategory("Read countries")]
+    public CountryList? ReadCountriesOdinson() => _operations.ReadCountriesOdinson();
+
+    [Benchmark(Baseline = true), BenchmarkCategory("Write countries")]
+    public int WriteCountriesSystemTextJson() => _operations.WriteCountriesSystemTextJson();
+
+    [Benchmark, BenchmarkCategory("Write countries")]
+    public int WriteCountriesOdinson() => _operations.WriteCountriesOdinson();
 }

@@ -78,6 +78,14 @@ internal static class Program
             nameof(Operations.ReadMessagesOdinson) => () => operations.ReadMessagesOdinson(),
             nameof(Operations.WriteMessagesSystemTextJson) => () => operations.WriteMessagesSystemTextJson(),
             nameof(Operations.WriteMessagesOdinson) => () => operations.WriteMessagesOdinson(),
+            nameof(Operations.ReadCurrenciesSystemTextJson) => () => operations.ReadCurrenciesSystemTextJson(),
+            nameof(Operations.ReadCurrenciesOdinson) => () => operations.ReadCurrenciesOdinson(),
+            nameof(Operations.WriteCurrenciesSystemTextJson) => () => operations.WriteCurrenciesSystemTextJson(),
+            nameof(Operations.WriteCurrenciesOdinson) => () => operations.WriteCurrenciesOdinson(),
+            nameof(Operations.ReadCountriesSystemTextJson) => () => operations.ReadCountriesSystemTextJson(),
+            nameof(Operations.ReadCountriesOdinson) => () => operations.ReadCountriesOdinson(),
+            nameof(Operations.WriteCountriesSystemTextJson) => () => operations.WriteCountriesSystemTextJson(),
+            nameof(Operations.WriteCountriesOdinson) => () => operations.WriteCountriesOdinson(),
             _ => null,
         };
     }
