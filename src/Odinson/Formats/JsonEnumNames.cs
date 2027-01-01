@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Numerics;
 using System.Text;
 
 namespace Odinson.Formats;
@@ -9,6 +10,8 @@ namespace Odinson.Formats;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public readonly ref struct JsonEnumNames
 {
+    private const int MostInLoop = 32;
+
     private readonly ReadOnlySpan<byte> _text;
     private readonly ReadOnlySpan<int> _ends;
     private readonly ReadOnlySpan<ulong> _values;
@@ -42,6 +45,26 @@ public readonly ref struct JsonEnumNames
 
     internal ReadOnlySpan<byte> NameAt(int index) => _text[(index == 0 ? 0 : EndAt(index - 1))..EndAt(index)];
 
+    // Where to start looking for the first name of a value: at the name itself if it is easily found, and at the end if there is none.
+    internal int StartOf(ulong value)
+    {
+        // With flags, the values are in another order.
+        ReadOnlySpan<ulong> values = _values;
+        if (!CanCombine && !values.IsEmpty)
+        {
+            // Mostly they go up one by one, so the value itself says where it is. A second name for it comes later.
+            ulong guess = value - values[0];
+            if (guess < (ulong)values.Length && values[(int)guess] == value && (guess == 0 || values[(int)guess - 1] != value))
+                return (int)guess;
+        }
+
+        // For a few values, a vector search takes longer to start than going through them.
+        if (values.Length <= MostInLoop)
+            return 0;
+        int index = values.IndexOf(value);
+        return index < 0 ? values.Length : index;
+    }
+
     internal bool TryFind(ReadOnlySpan<byte> name, out ulong value)
     {
         int start = 0;
@@ -55,6 +78,24 @@ public readonly ref struct JsonEnumNames
             }
 
             start = end;
+        }
+
+        value = 0;
+        return false;
+    }
+
+    // The same at once. At each place stands the number of a name, from 1, or 0 for none. A name whose place is taken stands at the
+    // next free one.
+    internal bool TryFind(ReadOnlySpan<byte> name, ReadOnlySpan<ushort> places, ulong multiplier, out ulong value)
+    {
+        int place = NameHash.PlaceOf(name, multiplier, BitOperations.LeadingZeroCount((ulong)places.Length) + 1);
+        for (int number; (number = places[place]) != 0; place = (place + 1) & (places.Length - 1))
+        {
+            if (NameAt(number - 1).SequenceEqual(name))
+            {
+                value = _values[number - 1];
+                return true;
+            }
         }
 
         value = 0;

@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
     <Compile Include="../Odinson/Writing/CharacterEscaper.cs" Link="Shared/CharacterEscaper.cs" />
+    <Compile Include="../Odinson/Formats/NameHash.cs" Link="Shared/NameHash.cs" />
     <Compile Include="../Odinson/Reading/NameFilter.cs" Link="Shared/NameFilter.cs" />
   </ItemGroup>
 </Project>

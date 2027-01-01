@@ -17,6 +17,30 @@ public static class JsonEnum
         return Parse(ref reader, reader.ReadText(), names);
     }
 
+    /// <summary>Reads the same where an enum has many names.</summary>
+    /// <param name="reader">The reader.</param>
+    /// <param name="names">The names.</param>
+    /// <param name="places">Where each name is found. Their count is a power of two, and at least half are free.</param>
+    /// <param name="multiplier">What the places were worked out with.</param>
+    public static ulong Read(ref JsonReader reader, scoped JsonEnumNames names, scoped ReadOnlySpan<ushort> places, ulong multiplier)
+    {
+        if (!reader.IsAtString())
+            return Read(ref reader, names);
+        ReadOnlySpan<byte> text = reader.ReadText();
+        return names.TryFind(text, places, multiplier, out ulong value) ? value : Parse(ref reader, text, names);
+    }
+
+    /// <summary>Reads the same as the name of a member and its colon, where an enum has many names.</summary>
+    /// <param name="reader">The reader.</param>
+    /// <param name="names">The names.</param>
+    /// <param name="places">Where each name is found. Their count is a power of two, and at least half are free.</param>
+    /// <param name="multiplier">What the places were worked out with.</param>
+    public static ulong ReadKey(ref JsonReader reader, scoped JsonEnumNames names, scoped ReadOnlySpan<ushort> places, ulong multiplier)
+    {
+        ReadOnlySpan<byte> text = reader.ReadKeyText();
+        return names.TryFind(text, places, multiplier, out ulong value) ? value : Parse(ref reader, text, names);
+    }
+
     /// <summary>Reads the same as the name of a member and its colon.</summary>
     public static ulong ReadKey(ref JsonReader reader, scoped JsonEnumNames names) => Parse(ref reader, reader.ReadKeyText(), names);
 
@@ -95,7 +119,7 @@ public static class JsonEnum
 
     private static bool TryPutNames(ref JsonWriter writer, ulong value, scoped JsonEnumNames names)
     {
-        for (int i = 0; i < names.Count; i++)
+        for (int i = names.StartOf(value); i < names.Count; i++)
         {
             if (names.ValueAt(i) == value)
             {

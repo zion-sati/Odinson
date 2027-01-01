@@ -48,7 +48,9 @@ hidden static class Odinson.Formats.JsonEnum
   static Void Put(ref JsonWriter writer, UInt64 value, scoped JsonEnumNames names)
   static Void PutKey(ref JsonWriter writer, UInt64 value, scoped JsonEnumNames names)
   static UInt64 Read(ref JsonReader reader, scoped JsonEnumNames names)
+  static UInt64 Read(ref JsonReader reader, scoped JsonEnumNames names, scoped ReadOnlySpan<UInt16> places, UInt64 multiplier)
   static UInt64 ReadKey(ref JsonReader reader, scoped JsonEnumNames names)
+  static UInt64 ReadKey(ref JsonReader reader, scoped JsonEnumNames names, scoped ReadOnlySpan<UInt16> places, UInt64 multiplier)
 hidden readonly ref struct Odinson.Formats.JsonEnumNames
   new(ReadOnlySpan<Byte> text, ReadOnlySpan<Int32> ends, ReadOnlySpan<UInt64> values, UInt64 maximum, Boolean isSigned, Boolean canCombine)
 hidden static class Odinson.Formats.JsonExtraMembers
