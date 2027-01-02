@@ -38,6 +38,25 @@ public sealed class PooledOutputTests
         Assert.True(expected.ToArray().AsSpan().SequenceEqual(taken.TakeBytes()));
     }
 
+    // What a long string is written into is the whole document's buffer then, and not copied at the end.
+    [Theory]
+    [InlineData(1, 100_000)]
+    [InlineData(900, 1_000_000)]
+    [InlineData(1, 1 << 20)]
+    public void TheLittleBeforeALongStringMoves(int before, int length)
+    {
+        using var output = new PooledOutput();
+        output.GetSpan(before)[..before].Fill((byte)'a');
+        output.Advance(before);
+        Memory<byte> room = output.GetMemory(length);
+        room.Span[..length].Fill((byte)'b');
+        output.Advance(length);
+
+        Assert.True(room[..length].Span.Overlaps(output.Written[before..], out int distance) && distance == 0);
+        Assert.Equal(before, output.Written.IndexOf((byte)'b'));
+        Assert.Equal(before + length, output.Length);
+    }
+
     [Fact]
     public void AnOutputStartsAgainAfterManyParts()
     {

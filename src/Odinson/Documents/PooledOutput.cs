@@ -98,20 +98,24 @@ internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter
     // Called when the buffer has less room than this.
     protected virtual void MakeRoom(int size)
     {
+        // The little before a long string moves, so that there is only one part.
+        bool moves = _length == 0 || (_before is null && _length <= size / PartShare);
         long usual = Math.Max(Math.Min(2L * _buffer.Length, LargestKept), Length / PartShare);
-        byte[] next = ArrayPool<byte>.Shared.Rent((int)Math.Max(size, Math.Min(usual, Array.MaxLength - Length)));
-        if (_length == 0)
+        long needed = moves ? (long)size + _length : size;
+        byte[] next = ArrayPool<byte>.Shared.Rent(checked((int)Math.Max(needed, Math.Min(usual, Array.MaxLength - Length))));
+        if (moves)
         {
+            _buffer.AsSpan(0, _length).CopyTo(next);
             SharedBuffer.Return(_buffer, _buffer.Length);
         }
         else
         {
             _lengthBefore = checked(_lengthBefore + _length);
             _before = new Part(_buffer, _length, _before);
+            _length = 0;
         }
 
         _buffer = next;
-        _length = 0;
     }
 
     // Makes one buffer of all there is, with room for more.
