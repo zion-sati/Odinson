@@ -2,6 +2,9 @@ using System;
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Odinson.Reading;
 
@@ -24,7 +27,7 @@ internal static class IntegerParser
         // Most numbers are so short that reading eight digits at a time costs more than it saves. This byte need not belong to
         // the number: then the other way was not needed, and is right all the same.
         if (json.Length > FifthDigit + sizeof(ulong) && (uint)(json[FifthDigit] - '0') <= 9)
-            count = ReadByEight(json, ref magnitude);
+            count = Sse41.IsSupported && json.Length >= Vector128<byte>.Count ? ReadBySixteen(json, out magnitude) : ReadByEight(json, out magnitude);
         uint digit;
         while (count < json.Length && (digit = (uint)(json[count] - '0')) <= 9)
         {
@@ -48,17 +51,49 @@ internal static class IntegerParser
         return count;
     }
 
-    // Ends at the last digit, or when fewer than eight bytes are left.
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int ReadByEight(ReadOnlySpan<byte> json, ref ulong magnitude)
+    // Of the first sixteen bytes those that are digits. Leaves the rest of a longer number, which is rare.
+    private static int ReadBySixteen(ReadOnlySpan<byte> json, out ulong magnitude)
     {
-        int count = 0, digits = sizeof(ulong);
-        while (digits == sizeof(ulong) && json.Length - count >= sizeof(ulong))
+        Vector128<byte> digits = Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(json)) - Vector128.Create((byte)'0');
+        uint others = ~Vector128.Equals(Vector128.Min(digits, Vector128.Create((byte)9)), digits).ExtractMostSignificantBits();
+        int count = BitOperations.TrailingZeroCount(others);
+
+        // Zeros take the places before fewer than sixteen digits. Then pairs, fours and eights become one number each.
+        digits = Ssse3.Shuffle(digits, Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(ToTheEnd), (nuint)count));
+        Vector128<short> pairs = Ssse3.MultiplyAddAdjacent(digits, Vector128.Create((sbyte)10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1));
+        Vector128<int> fours = Sse2.MultiplyAddAdjacent(pairs, Vector128.Create((short)100, 1, 100, 1, 100, 1, 100, 1));
+        Vector128<int> eights = Sse2.MultiplyAddAdjacent(Sse41.PackUnsignedSaturate(fours, fours).AsInt16(), Vector128.Create((short)10_000, 1, 10_000, 1, 10_000, 1, 10_000, 1));
+        ulong both = eights.AsUInt64().ToScalar();
+        magnitude = (uint)both * 100_000_000UL + (both >> 32);
+        return count;
+    }
+
+    // From the place of a number's length on: where each of sixteen bytes comes from when the number moves to the end.
+    private static ReadOnlySpan<byte> ToTheEnd =>
+    [
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    ];
+
+    // Leaves up to three digits after full eights, which are read faster one by one, and all where fewer than eight bytes are left.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int ReadByEight(ReadOnlySpan<byte> json, out ulong magnitude)
+    {
+        magnitude = ReadEight(BinaryPrimitives.ReadUInt64LittleEndian(json), out int count);
+        return count == sizeof(ulong) && json.Length >= 2 * sizeof(ulong) && (uint)(json[count + 3] - '0') <= 9 ? ReadMoreByEight(json, ref magnitude) : count;
+    }
+
+    // Apart, so that the usual number doesn't pay for the registers of a loop.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int ReadMoreByEight(ReadOnlySpan<byte> json, ref ulong magnitude)
+    {
+        int count = sizeof(ulong), digits;
+        do
         {
             uint value = ReadEight(BinaryPrimitives.ReadUInt64LittleEndian(json[count..]), out digits);
             magnitude = magnitude * PowersOfTen[digits] + value;
             count += digits;
         }
+        while (digits == sizeof(ulong) && json.Length - count >= sizeof(ulong) && (uint)(json[count + 3] - '0') <= 9);
 
         return count;
     }
