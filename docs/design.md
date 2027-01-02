@@ -107,6 +107,10 @@ constructor parameters and `required` members. An `init` member that isn't in th
 document keeps the default that the type gives it. The constructor is chosen as
 System.Text.Json chooses it.
 
+An array or a list first goes into a buffer of 16 elements on the stack. Most end in it, and
+then get exactly the memory they need. Structs of more than 64 bytes are left out of this,
+because lists can be inside each other.
+
 ## Writing
 
 The output is byte for byte what System.Text.Json writes by default: declared members

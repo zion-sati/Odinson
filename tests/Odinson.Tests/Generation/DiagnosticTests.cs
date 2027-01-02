@@ -329,4 +329,15 @@ public sealed class DiagnosticTests
         Assert.Empty(compiled.Result.GeneratedSources);
         Assert.Equal(["CS0592"], compiled.Problems.Select(static problem => problem.Id));
     }
+
+    // Such a struct is an error of C#'s own, and the generator runs while it is written.
+    [Theory]
+    [InlineData("[Json] public partial struct Loop { public int Number { get; set; } public Loop Next { get; set; } }")]
+    [InlineData("[Json] public partial struct Loop { public int Number { get; set; } private Grow<int> _next; } public struct Grow<T> { public Grow<Grow<T>> Next; }")]
+    public void AStructThatContainsItselfIsLeftToTheCompiler(string type)
+    {
+        var compiled = new Compiled(type + " [Json] public partial class Holder { public List<Loop>? List { get; set; } public Loop[]? Array { get; set; } }");
+
+        Assert.Contains(compiled.Problems, static problem => problem.Id == "CS0523");
+    }
 }

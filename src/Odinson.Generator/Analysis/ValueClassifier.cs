@@ -160,7 +160,7 @@ internal sealed class ValueClassifier(ConverterReader converters, TypeList list,
             ValueKind.Nullable => $"Nullable{element.ReadableName}",
             _ => type.Name,
         };
-        return Create(kind, type) with { Element = element, ReadableName = readable, CanHoldObjects = element.CanHoldObjects };
+        return Create(kind, type) with { Element = element, ReadableName = readable, CanHoldObjects = element.CanHoldObjects, HasSmallElements = StructSize.IsSmall(elementType) };
     }
 
     private static ValueModel Create(ValueKind kind, ITypeSymbol type) =>

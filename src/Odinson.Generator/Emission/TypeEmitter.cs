@@ -23,8 +23,10 @@ internal static class TypeEmitter
             EmitPart(code, type, reads, writes, spelling);
         else
             new ExtensionEmitter(code, type).EmitStart(reads, writes, methods, spelling);
-        new ValueMethodEmitter(code, methods, new CollectionBodies(code, reads, writes, spelling, type.IgnoresCycles), new ConverterBodies(code), new EnumBodies(code, spelling, string.Empty),
-            new EnumBodies(code, spelling, "Key")).Emit();
+        var buffer = new StartBuffer(code);
+        new ValueMethodEmitter(code, methods, new CollectionBodies(code, reads, writes, spelling, buffer, type.IgnoresCycles), new ConverterBodies(code),
+            new EnumBodies(code, spelling, string.Empty), new EnumBodies(code, spelling, "Key")).Emit();
+        buffer.EmitType();
 
         for (int i = 0; i < type.Declarations.Count; i++)
             code.Close();
