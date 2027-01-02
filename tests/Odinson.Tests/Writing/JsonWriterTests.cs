@@ -19,7 +19,7 @@ public class JsonWriterTests
         }
     }
 
-    // Characters are copied four, eight or sixteen at a time, and the last ones may overlap those before. Among these are the
+    // Characters are copied four, eight, sixteen or thirty-two at a time, and the last ones may overlap those before. Among these are the
     // ones next to an unsafe one, and some whose lower byte is a safe character.
     [Fact]
     public void ACharacterIsWrittenAsTheReferenceWritesItAtEveryPlace()
@@ -40,14 +40,14 @@ public class JsonWriterTests
         }
     }
 
-    // Characters outside ASCII are written eight at a time. Anything else among them ends that, wherever it stands.
+    // Characters outside ASCII are written sixteen or eight at a time. Anything else among them ends that, wherever it stands.
     [Fact]
     public void ACharacterInTextOutsideAsciiIsWrittenAsTheReferenceWritesItAtEveryPlace()
     {
         string[] pieces = ["", "a", "<", "\n", "\u007f", "\u0080", "\ud7ff", "\ud800", "\udfff", "\ue000", "\uffff", "\ud83d\ude00"];
         foreach (string piece in pieces)
         {
-            for (int length = 0; length <= 26; length++)
+            for (int length = 0; length <= 42; length++)
             {
                 for (int place = 0; place <= length; place++)
                 {

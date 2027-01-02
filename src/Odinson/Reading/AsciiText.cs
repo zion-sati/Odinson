@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Odinson.Reading;
 
@@ -19,9 +20,18 @@ internal static class AsciiText
             int last = length - Vector128<byte>.Count;
             for (int i = 0; ; i = Math.Min(i + Vector128<byte>.Count, last))
             {
-                (Vector128<ushort> lower, Vector128<ushort> upper) = Vector128.Widen(Vector128.LoadUnsafe(ref source, (nuint)i));
-                lower.StoreUnsafe(ref target, (nuint)i);
-                upper.StoreUnsafe(ref target, (nuint)(i + Vector128<ushort>.Count));
+                Vector128<byte> sixteen = Vector128.LoadUnsafe(ref source, (nuint)i);
+                if (Avx2.IsSupported)
+                {
+                    Avx2.ConvertToVector256Int16(sixteen).AsUInt16().StoreUnsafe(ref target, (nuint)i);
+                }
+                else
+                {
+                    (Vector128<ushort> lower, Vector128<ushort> upper) = Vector128.Widen(sixteen);
+                    lower.StoreUnsafe(ref target, (nuint)i);
+                    upper.StoreUnsafe(ref target, (nuint)(i + Vector128<ushort>.Count));
+                }
+
                 if (i == last)
                     return;
             }

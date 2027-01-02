@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Odinson.Writing;
 
@@ -21,6 +22,21 @@ internal static class CodeUnitEscapes
         ref byte target = ref MemoryMarshal.GetReference(destination);
         int count = 0;
         int ends = Math.Min(text.Length, (destination.Length - Spare) / Length);
+        if (Avx2.IsSupported)
+        {
+            for (; ends - count >= Vector256<ushort>.Count; count += Vector256<ushort>.Count)
+            {
+                Vector256<ushort> units = Vector256.LoadUnsafe(ref source, (nuint)count);
+                if (Vector256.LessThanAny(units, Vector256.Create((ushort)128)) ||
+                    Vector256.EqualsAny(units & Vector256.Create((ushort)0xF800), Vector256.Create((ushort)0xD800)))
+                {
+                    break;
+                }
+
+                WriteSixteen(units, ref Unsafe.Add(ref target, count * Length));
+            }
+        }
+
         for (; ends - count >= Vector128<ushort>.Count; count += Vector128<ushort>.Count)
         {
             Vector128<ushort> units = Vector128.LoadUnsafe(ref source, (nuint)count);
@@ -44,6 +60,24 @@ internal static class CodeUnitEscapes
         }
 
         return count;
+    }
+
+    // Writes 100 bytes, of which 96 count.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void WriteSixteen(Vector256<ushort> units, ref byte target)
+    {
+        Vector256<byte> odd = ((units >> 12) | (units << 4 & Vector256.Create((ushort)0x0F00))).AsByte();
+        Vector256<byte> even = ((units >> 8 & Vector256.Create((ushort)0x000F)) | (units << 8 & Vector256.Create((ushort)0x0F00))).AsByte();
+        Vector256<byte> digits = Vector256.Create("0123456789ABCDEF0123456789ABCDEF"u8);
+        odd = Avx2.Shuffle(digits, odd);
+        even = Avx2.Shuffle(digits, even);
+
+        // Each half has four characters: 0 to 3 and 8 to 11, and the others. Every store spills into the place of the next one.
+        (Vector256<byte> low, Vector256<byte> high) = (Avx2.UnpackLow(odd, even), Avx2.UnpackHigh(odd, even));
+        WriteFour(low.GetLower(), ref target);
+        WriteFour(high.GetLower(), ref Unsafe.Add(ref target, 4 * Length));
+        WriteFour(low.GetUpper(), ref Unsafe.Add(ref target, 8 * Length));
+        WriteFour(high.GetUpper(), ref Unsafe.Add(ref target, 12 * Length));
     }
 
     // The digits of four characters and of the next four.
