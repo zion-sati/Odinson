@@ -246,7 +246,8 @@ methods take, is part of .NET 10.
 
 ## Names
 
-Names are compared and written exactly as you wrote them. `PropertyNamingPolicy` changes
+Names are compared and written exactly as you wrote them, unless the type
+[ignores their case](#names-in-any-case). `PropertyNamingPolicy` changes
 them for a whole type, and `[JsonPropertyName]` for one member. It comes from
 `System.Text.Json.Serialization`, like all other attributes on this page except `[Json]`.
 
@@ -274,6 +275,35 @@ public partial class User
 `PropertyNamingPolicy` can be `CamelCase`, `SnakeCaseLower`, `SnakeCaseUpper`, `KebabCaseLower` or
 `KebabCaseUpper`. It counts for the type itself, not for the types of its members: give those
 their own.
+
+### Names in any case
+
+`{"ID":1}` isn't read into `Id` or `id`, because names are compared exactly. Where the senders don't agree
+on the case, let the type ignore it:
+
+```csharp
+using Odinson;
+
+Console.WriteLine(Customer.FromJson("""{"ID":7,"firstname":"Ada"}""")!.ToJson());
+
+[Json(PropertyNameCaseInsensitive = true)]
+public partial class Customer
+{
+    public int Id { get; set; }
+    public string? FirstName { get; set; }
+}
+```
+
+```text
+{"Id":7,"FirstName":"Ada"}
+```
+
+It finds what System.Text.Json finds with the option of the same name, and writing stays as it is.
+It counts for the type itself, not for the types of its members. Two members whose names differ
+only in case are an error when you build. Keys of dictionaries keep their case, and so do members that
+the type [doesn't know](#json-you-dont-know) but keeps.
+
+### The order
 
 `[JsonPropertyOrder]` changes where a member is written. Without it, members come in the order
 in which you declared them. Reading accepts any order.

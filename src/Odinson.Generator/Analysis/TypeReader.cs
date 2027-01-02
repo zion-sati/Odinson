@@ -164,8 +164,9 @@ internal sealed class TypeReader(Compilation compilation, CancellationToken canc
 
         foreach (IParameterSymbol parameter in constructor?.Parameters.Where(parameter => !bound.Contains(parameter)) ?? [])
             Report(Diagnostics.UnboundParameter, parameter, type.Name, parameter.Name);
-        foreach (IGrouping<string, MemberModel> same in members.Select(static item => item.Member).GroupBy(static member => member.JsonName).Where(static group => group.Count() > 1))
-            Report(Diagnostics.SameName, type, type.Name, same.Key);
+        StringComparer comparer = settings.PropertyNameCaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        foreach (IGrouping<string, string> same in members.Select(static item => item.Member.JsonName).GroupBy(static name => name, comparer).Where(static group => group.Count() > 1))
+            Report(Diagnostics.SameName, type, type.Name, string.Join("' and '", same.Distinct()));
         foreach (string name in DerivedTypesReader.MemberNames(type).Where(name => members.Any(item => item.Member.JsonName == name)))
             Report(Diagnostics.UnusableDerivedTypes, type, type.Name, $"its member '{name}' has the name of the one that says the type");
 
@@ -187,6 +188,7 @@ internal sealed class TypeReader(Compilation compilation, CancellationToken canc
             HasConstructorParameters = constructor is { Parameters.IsEmpty: false },
             ConstantArguments = ReadConstantArguments(constructor, members.Select(static item => item.Member)),
             RejectsUnknownMembers = attributes.Argument<int>("JsonUnmappedMemberHandling") == 1,
+            IgnoresCase = settings.PropertyNameCaseInsensitive,
             ExtraMembers = extra.Member,
             UnreadNames = new EquatableArray<string>([.. unread]),
             IsAbstract = type.IsAbstract,

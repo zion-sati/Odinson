@@ -10,6 +10,8 @@ internal sealed class JsonSettings(ITypeSymbol type, TypeList list)
 
     public int PropertyNamingPolicy => Named("PropertyNamingPolicy") as int? ?? 0;
 
+    public bool PropertyNameCaseInsensitive => Named("PropertyNameCaseInsensitive") is true;
+
     // The number of a JsonIgnoreCondition.
     public int DefaultIgnoreCondition => Named("DefaultIgnoreCondition") as int? ?? JsonIgnoreConditions.Never;
 

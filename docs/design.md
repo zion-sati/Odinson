@@ -87,7 +87,7 @@ the ones it calls.
 | Member missing | The property keeps its value; a constructor parameter gets its default | Same |
 | `required` or `[JsonRequired]` member missing | Error that names the members | Same |
 | Unknown member | Skipped | Same |
-| Names | Compared exactly, upper and lower case differ | Same |
+| Names | Compared exactly, upper and lower case differ. `PropertyNameCaseInsensitive` ignores that | Same |
 | `null` for a value type | Error | Same |
 | `null` for a reference type | `null`, also where the annotation says non-nullable | Same |
 | `null` as the whole document | `null` for a class, an error for a struct | Same |
@@ -157,14 +157,20 @@ so it costs nothing at run time. `UseStringEnumConverter = true` is the second o
 option of that name in System.Text.Json, it comes before a converter on the enum and after
 one on the member.
 
-`UseRelaxedEscaping = true` is the third. The strings of such a type go through a method of their
+`PropertyNameCaseInsensitive = true` is the third. Names are then
+compared eight bytes at a time: the two cases of an ASCII letter differ in one bit, which may differ
+where the name has a letter and nowhere else. So the next member is still found where it is expected,
+in one step. Names with other letters are compared as .NET's `OrdinalIgnoreCase` does, as in
+System.Text.Json. A type without the setting has the same code as before.
+
+`UseRelaxedEscaping = true` is the fourth. The strings of such a type go through a method of their
 own, so nothing changes for other types, and a program without one has none of its code. The
 rule is System.Text.Json's `UnsafeRelaxedJsonEscaping`, one bit for each character. Alike pages of
 256 characters are there once, so the table takes 1.8 KB. The text is turned into UTF-8 16
 characters at a time, in any mix of those that take one, two and three bytes. Another table of
 1.4 KB says how to put their bytes together. Names are written with the same rule when you build.
 
-`ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles` is the fourth. The generated code
+`ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles` is the fifth. The generated code
 then tells the writer which objects and collections are open, and the writer keeps one place
 for each level, so nothing is looked up in a table. A type without the setting has the same
 code as before. The generator walks the types that a type contains: where a cycle is possible,

@@ -9,6 +9,7 @@
 | `[Json]` | On a `partial` class, record, struct or record struct: adds the methods below |
 | `[assembly: Json(typeof(Page<Order>))]` | Adds them to a type that can't have `[Json]`. See [Generic types and types of other libraries](usage.md#generic-types-and-types-of-other-libraries). It takes the same settings |
 | `[Json(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]` | Changes the names of all members. Also `SnakeCaseLower`, `SnakeCaseUpper`, `KebabCaseLower`, `KebabCaseUpper` |
+| `[Json(PropertyNameCaseInsensitive = true)]` | Finds names whatever their case, as the option of System.Text.Json does. See [Names in any case](usage.md#names-in-any-case) |
 | `[Json(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]` | Leaves out null members of this type. Also `WhenWritingDefault`. See [For all members of a type](usage.md#for-all-members-of-a-type) |
 | `[Json(UseStringEnumConverter = true)]` | Writes the enums in its members by name. See [Enums by name](usage.md#enums-by-name) |
 | `[Json(UseRelaxedEscaping = true)]` | Writes the letters of all languages as they are, not as `\u` codes. Not for HTML. See [Text that isn't English](usage.md#text-that-isnt-english) |
@@ -176,7 +177,7 @@ The other public methods of both types are for the generated code.
 | ODIN004 | An attribute isn't supported yet | Remove it. The message names it |
 | ODIN005 | There are several constructors, or none that is public | Mark one with `[JsonConstructor]`, or add one without parameters |
 | ODIN006 | A constructor parameter has no member with its name and type | Rename the parameter or the property, or give both the same type |
-| ODIN007 | Two members have the same name in JSON | Change one with `[JsonPropertyName]`, or leave it out with `[JsonIgnore]` |
+| ODIN007 | Two members have the same name in JSON, or names that differ only in case where [that is ignored](usage.md#names-in-any-case) | Change one with `[JsonPropertyName]`, or leave it out with `[JsonIgnore]` |
 | ODIN008 | A member with `[JsonInclude]` is private in a base class | Make it at least `protected` |
 | ODIN009 | Information, not an error: a collection without a setter is written, but not read | Add a setter or `init`. If it is meant to be so, `[JsonIgnore(Condition = JsonIgnoreCondition.WhenReading)]` ends the message |
 | ODIN010 | The project's C# is older than 13 | Set `<LangVersion>` to 13 or later, or remove it: .NET 10 projects have C# 14 |

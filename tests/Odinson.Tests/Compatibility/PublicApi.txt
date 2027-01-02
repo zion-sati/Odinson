@@ -83,6 +83,9 @@ hidden ref struct Odinson.Formats.JsonKind
   new(ReadOnlySpan<Byte> name)
   static ReadOnlySpan<Byte> Find(scoped ref JsonReader reader, scoped ReadOnlySpan<Byte> name)
   Boolean Skip(ref JsonReader reader, scoped ReadOnlySpan<Byte> name)
+hidden static class Odinson.Formats.JsonNames
+  static Boolean MatchInAnyCase(ReadOnlySpan<Byte> name, ReadOnlySpan<Byte> wanted)
+  static Boolean MatchInAnyCase(ReadOnlySpan<Byte> name, String wanted)
 hidden static class Odinson.Formats.JsonNumber
   static Void PutDecimal(ref JsonWriter writer, Decimal value)
   static Void PutDouble(ref JsonWriter writer, Double value, Boolean inString)
@@ -150,6 +153,7 @@ sealed class Odinson.JsonAttribute : Attribute
   new()
   new(Type type)
   JsonIgnoreCondition DefaultIgnoreCondition { get; set; }
+  Boolean PropertyNameCaseInsensitive { get; set; }
   JsonKnownNamingPolicy PropertyNamingPolicy { get; set; }
   JsonKnownReferenceHandler ReferenceHandler { get; set; }
   Type? Type { get; }
@@ -238,6 +242,7 @@ ref struct Odinson.JsonReader
   hidden Boolean StartObject()
   Boolean TryGetNull()
   hidden Boolean TryReadName(ReadOnlySpan<Byte> name)
+  hidden Boolean TryReadNameInAnyCase(ReadOnlySpan<Byte> name)
   hidden Boolean TryReadNull()
 ref struct Odinson.JsonWriter
   hidden Void EndConverter(JsonConverterCall call)

@@ -28,6 +28,9 @@ internal sealed record TypeModel(string TypeName, string FileName, bool IsValueT
 
     public bool RejectsUnknownMembers { get; init; }
 
+    // Whether names are found whatever their case.
+    public bool IgnoresCase { get; init; }
+
     // The dictionary that keeps unknown members.
     public MemberModel? ExtraMembers { get; init; }
 

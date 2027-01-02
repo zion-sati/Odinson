@@ -86,24 +86,56 @@ public ref partial struct JsonReader
         return true;
     }
 
-    // The same with white space after the comma. The one space after the colon goes along.
+    // The same with white space after the comma.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private bool TryReadIndentedName(ReadOnlySpan<byte> name)
     {
+        if (!TryFindIndentedName(name, out int position) || !_json[position..].StartsWith(name[1..]))
+            return false;
+        PassName(position + name.Length - 1);
+        return true;
+    }
+
+    /// <summary>The same as <see cref="TryReadName"/>, whatever the case of the letters. The bytes are ASCII.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool TryReadNameInAnyCase(ReadOnlySpan<byte> name)
+    {
+        // Mostly it has the same case, which is quicker to see.
+        ReadOnlySpan<byte> rest = _json[_position..];
+        if (!rest.StartsWith(name) && !AnyCase.StartsWith(rest, name))
+            return _hasSpace && TryReadIndentedNameInAnyCase(name);
+        _position += name.Length;
+        return true;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryReadIndentedNameInAnyCase(ReadOnlySpan<byte> name)
+    {
+        if (!TryFindIndentedName(name, out int position) || !AnyCase.StartsWith(_json[position..], name[1..]))
+            return false;
+        PassName(position + name.Length - 1);
+        return true;
+    }
+
+    // Where the name after a comma and white space begins.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private readonly bool TryFindIndentedName(ReadOnlySpan<byte> name, out int position)
+    {
         ReadOnlySpan<byte> json = _json;
-        int position = _position;
+        position = _position;
         if (name[0] != ',' || json.Length - position < 2 || json[position] != ',' || json[position + 1] > ' ')
             return false;
         position++;
         WhiteSpace.Skip(json, ref position);
-        name = name[1..];
-        if (!json[position..].StartsWith(name))
-            return false;
-        position += name.Length;
-        if (position < json.Length && json[position] == ' ')
-            position++;
-        _position = position;
         return true;
+    }
+
+    // The one space after the colon goes along.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void PassName(int end)
+    {
+        ReadOnlySpan<byte> json = _json;
+        _position = end < json.Length && json[end] == ' ' ? end + 1 : end;
     }
 
     /// <summary>Reads the start of an array. False if it has no elements.</summary>

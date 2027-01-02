@@ -67,10 +67,10 @@ True
 | `AllowTrailingCommas`, `ReadCommentHandling` | Not there. [Clean the text first](#comments-and-indented-json), such as that of a settings file |
 | `WriteIndented` | Not there. [Indent the finished JSON](#comments-and-indented-json) where a person reads it |
 | `Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping` | [`[Json(UseRelaxedEscaping = true)]`](usage.md#text-that-isnt-english) on each type that it is for. The output is the same. Other encoders aren't there |
-| `PropertyNameCaseInsensitive` | Not there. Stay with System.Text.Json where you need it |
+| `PropertyNameCaseInsensitive` | [`[Json(PropertyNameCaseInsensitive = true)]`](usage.md#names-in-any-case) on each type that it is for. It finds the same names |
 | `ReferenceHandler.IgnoreCycles` | `[Json(ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles)]` on [the types that can be part of a cycle](usage.md#objects-that-contain-themselves) |
 | `ReferenceHandler.Preserve` | Not there, and an error when you build. Stay with System.Text.Json for documents with `$id` and `$ref` |
-| `JsonSerializerDefaults.Web`, which ASP.NET Core uses | `CamelCase` naming, and [`[JsonNumberHandling]`](usage.md#numbers-in-strings) to read a number in a string. Names are still compared exactly |
+| `JsonSerializerDefaults.Web`, which ASP.NET Core uses | `CamelCase` naming, [`PropertyNameCaseInsensitive`](usage.md#names-in-any-case), and [`[JsonNumberHandling]`](usage.md#numbers-in-strings) to read a number in a string |
 
 ## What is different
 
