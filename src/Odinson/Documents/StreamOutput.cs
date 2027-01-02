@@ -10,7 +10,7 @@ internal sealed class StreamOutput(Stream stream, int partSize = StreamOutput.Us
 
     protected override void MakeRoom(int size)
     {
-        if (Written.Length + (long)size > partSize)
+        if (Length + (long)size > partSize)
         {
             stream.Write(Written);
             Reset();
@@ -18,6 +18,7 @@ internal sealed class StreamOutput(Stream stream, int partSize = StreamOutput.Us
                 return;
         }
 
-        base.MakeRoom(size);
+        // One buffer for all of the next part.
+        Join(Math.Max(size, partSize - Length));
     }
 }

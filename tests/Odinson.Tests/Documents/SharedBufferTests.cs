@@ -32,6 +32,7 @@ public sealed class SharedBufferTests
     [InlineData(1)]
     [InlineData(200)]
     [InlineData(5000)]
+    [InlineData(20_000)]
     public void NothingIsLeftBehind(int repeats)
     {
         string password = Repeat(repeats);
@@ -52,6 +53,7 @@ public sealed class SharedBufferTests
     [InlineData(1)]
     [InlineData(200)]
     [InlineData(5000)]
+    [InlineData(20_000)]
     public void NothingIsLeftBehindByAnError(int repeats)
     {
         string password = Repeat(repeats);
@@ -73,6 +75,7 @@ public sealed class SharedBufferTests
     [InlineData(1)]
     [InlineData(200)]
     [InlineData(5000)]
+    [InlineData(20_000)]
     public void NothingIsLeftBehindByAsyncMethods(int repeats)
     {
         string password = Repeat(repeats);

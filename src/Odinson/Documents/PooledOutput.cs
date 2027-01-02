@@ -2,30 +2,58 @@ using System.Buffers;
 
 namespace Odinson.Documents;
 
-// A growing buffer from the shared pool.
+// A growing buffer from the shared pool. A full part of it stays where it is, and a new one comes after it. So nothing is copied
+// before the end, and then once.
 internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter<byte>, IDisposable
 {
     protected const int InitialSize = 1024;
 
-    // Clearing a larger buffer each time would make every small value after a large one slow.
+    // Clearing a larger buffer each time would make every small value after a large one slow. And parts up to here are copied and
+    // cleared while the processor still has them near.
     private const int LargestKept = 64 * 1024;
+
+    // For large documents a new part is at least this share of what there is, or they would have too many.
+    private const int PartShare = 8;
 
     private byte[] _buffer = ArrayPool<byte>.Shared.Rent(size);
     private int _length;
 
+    // The full parts before the buffer, the last one first.
+    private Part? _before;
+    private int _lengthBefore;
+
     // Whether a part of the buffer was handed out and nobody has said yet how much of it was written.
     private bool _isHandedOut;
 
-    public ReadOnlySpan<byte> Written => _buffer.AsSpan(0, _length);
+    public int Length => _lengthBefore + _length;
 
-    public ReadOnlyMemory<byte> WrittenMemory => _buffer.AsMemory(0, _length);
+    public ReadOnlySpan<byte> Written => WrittenMemory.Span;
+
+    public ReadOnlyMemory<byte> WrittenMemory
+    {
+        get
+        {
+            if (_before is not null)
+                Join(0);
+            return _buffer.AsMemory(0, _length);
+        }
+    }
 
     protected int Free => _buffer.Length - _length;
+
+    // What was written. Comes last, before Dispose.
+    public byte[] TakeBytes()
+    {
+        byte[] bytes = GC.AllocateUninitializedArray<byte>(Length);
+        Take(bytes);
+        return bytes;
+    }
 
     // Starts again. The old content is cleared now, as Dispose only knows the new one. All of the buffer, as the start of a value
     // that did not fit may stand after what was written.
     public void Reset()
     {
+        ReturnBefore();
         _buffer.AsSpan().Clear();
         _length = 0;
         if (_buffer.Length <= LargestKept)
@@ -57,6 +85,7 @@ internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter
 
     public void Dispose()
     {
+        ReturnBefore();
         byte[] buffer = _buffer;
         int used = _isHandedOut ? buffer.Length : _length;
         _buffer = [];
@@ -69,12 +98,31 @@ internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter
     // Called when the buffer has less room than this.
     protected virtual void MakeRoom(int size)
     {
-        byte[] larger = ArrayPool<byte>.Shared.Rent(Math.Max(checked(_length + size), (int)Math.Min(2L * _buffer.Length, Array.MaxLength)));
-        Written.CopyTo(larger);
+        long usual = Math.Max(Math.Min(2L * _buffer.Length, LargestKept), Length / PartShare);
+        byte[] next = ArrayPool<byte>.Shared.Rent((int)Math.Max(size, Math.Min(usual, Array.MaxLength - Length)));
+        if (_length == 0)
+        {
+            SharedBuffer.Return(_buffer, _buffer.Length);
+        }
+        else
+        {
+            _lengthBefore = checked(_lengthBefore + _length);
+            _before = new Part(_buffer, _length, _before);
+        }
 
-        // The whole buffer, as the start of a value that did not fit may stand after what was written.
+        _buffer = next;
+        _length = 0;
+    }
+
+    // Makes one buffer of all there is, with room for more.
+    protected void Join(int room)
+    {
+        int length = Length;
+        byte[] all = ArrayPool<byte>.Shared.Rent(checked(length + room));
+        Take(all);
         SharedBuffer.Return(_buffer, _buffer.Length);
-        _buffer = larger;
+        _buffer = all;
+        _length = length;
     }
 
     private void Reserve(int size)
@@ -82,5 +130,40 @@ internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter
         _isHandedOut = true;
         if (Free < size)
             MakeRoom(size);
+    }
+
+    // Moves all that was written to a destination that has room for it.
+    private void Take(Span<byte> destination)
+    {
+        _buffer.AsSpan(0, _length).CopyTo(destination[_lengthBefore..]);
+        while (_before is { } part)
+        {
+            _lengthBefore -= part.Length;
+            part.Buffer.AsSpan(0, part.Length).CopyTo(destination[_lengthBefore..]);
+            Return(part);
+        }
+    }
+
+    private void ReturnBefore()
+    {
+        while (_before is { } part)
+            Return(part);
+        _lengthBefore = 0;
+    }
+
+    // The whole buffer is cleared, as the start of a value that did not fit may stand after what was written.
+    private void Return(Part part)
+    {
+        _before = part.Before;
+        SharedBuffer.Return(part.Buffer, part.Buffer.Length);
+    }
+
+    private sealed class Part(byte[] buffer, int length, Part? before)
+    {
+        public byte[] Buffer => buffer;
+
+        public int Length => length;
+
+        public Part? Before => before;
     }
 }

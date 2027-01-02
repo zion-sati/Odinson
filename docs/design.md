@@ -115,6 +115,9 @@ plus `<`, `>`, `&`, `'`, `+` and `` ` `` escaped. NaN and infinity are errors, a
 is a depth over 64, which is also how a cycle ends unless the type has `IgnoreCycles`. After an error, an
 `IBufferWriter<byte>` or a stream may already hold a part of the document.
 
+A document that becomes an array, such as from `ToJsonUtf8Bytes`, is written into pooled buffers. When one
+is full, another comes after it, so a large document is copied only once, at the end.
+
 ## Attributes
 
 These work: `JsonPropertyName`, `JsonIgnore` with its conditions, `JsonInclude`,

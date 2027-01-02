@@ -68,7 +68,7 @@ public static class JsonTarget
     {
         using var buffer = new PooledOutput();
         WriteAll(value, buffer);
-        return buffer.Written.ToArray();
+        return buffer.TakeBytes();
     }
 
     private static void WriteAll<T>(T value, PooledOutput output)
