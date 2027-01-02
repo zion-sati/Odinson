@@ -171,9 +171,20 @@ Order { Id = 7, Customer = Ada }
 Order { Id = 8, Customer = Grace }
 ```
 
-`FromJsonAsync` and `WriteJsonAsync` hold the whole document in memory. For a document with
-very many values, use the next section. The synchronous `WriteJson` sends a large document in
-parts of about 16 KB while it writes. After an error, some of them may have been sent already.
+A document of up to 1 MB is in memory as a whole while it is read from a stream or written to
+one. Of a larger one, the lists, dictionaries and other collections are read in pieces of about
+1 MB and sent in parts of about 240 KB, those in objects inside the object too. Only the rest and
+the largest single element must fit. All of this is so for `FromJson(Stream)` too, and
+`WriteJson(Stream)` sends parts of about 16 KB. Three things to know:
+
+- The object itself is still in memory, and it often takes more than its JSON. So reading saves up to
+  the size of the JSON, while writing needs almost no memory besides the object. If you only want
+  the elements one by one, use the next section.
+- If writing a large document fails, some of its parts may have been sent already.
+- Some documents are always held as a whole: an object with a list of
+  [derived types](#derived-types) when it is read, one with `IgnoreCycles` when it is written, and
+  in writing also one with an `IEnumerable<T>` that can be read only once, or a class with
+  a converter, in its first 1 MB. Pipes hold the whole document too.
 
 ## Long arrays and JSON lines
 
@@ -1040,7 +1051,7 @@ public partial class Person
 - Reading doesn't change. The null is read as null, so the link is gone.
 
 Without `IgnoreCycles`, `WriteJson` to a stream may have sent a part of the document before it
-comes to the error. `WriteJsonAsync` to a stream sends nothing until the document is complete.
+comes to the error, and so may `WriteJsonAsync` if the document is larger than 1 MB.
 
 ## Derived types
 

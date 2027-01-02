@@ -3,7 +3,7 @@ using Odinson.Generator.Model;
 namespace Odinson.Generator.Emission;
 
 // Writes the methods for collections, converters and enums by name.
-internal sealed class ValueMethodEmitter(CodeWriter code, ValueMethods methods, IValueBodies collections, IValueBodies converters, IValueBodies enums, IValueBodies enumKeys)
+internal sealed class ValueMethodEmitter(CodeWriter code, ValueMethods methods, CollectionBodies collections, IValueBodies converters, IValueBodies enums, IValueBodies enumKeys)
 {
     public void Emit()
     {
@@ -25,6 +25,8 @@ internal sealed class ValueMethodEmitter(CodeWriter code, ValueMethods methods, 
             code.Open($"private static void Write{name}(ref global::Odinson.JsonWriter writer, {value.TypeName} values)");
             bodies.EmitWrite(value);
             code.Close();
+            if (bodies == collections)
+                collections.EmitPartWriter(value);
         }
     }
 }

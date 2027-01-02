@@ -98,5 +98,6 @@ internal sealed class ConverterReader(Compilation compilation, ISymbol user)
         {
             Converter = SymbolNames.Of(converter),
             CanHoldObjects = true,
+            MayBeLazy = type.IsReferenceType,
         };
 }

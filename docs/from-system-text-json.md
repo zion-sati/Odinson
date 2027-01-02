@@ -84,9 +84,9 @@ True
   System.Text.Json.
 - **A collection of your own**, such as a class that derives from `List<int>`, can't have
   `[Json]`. Make the member a `List<int>`, or give it a converter.
-- **A single huge object needs more memory.** `FromJsonAsync` has the whole document in memory
-  before it reads. System.Text.Json reads it in pieces. For many values, both read one at a
-  time: use [an array or JSON lines](usage.md#long-arrays-and-json-lines).
+- **A document of up to 1 MB is in memory as a whole** when `FromJsonAsync` reads it or
+  `WriteJsonAsync` writes it. System.Text.Json begins with 16 KB. Above that, both work in pieces,
+  but Odinson only with collections, and [some documents](usage.md#async) are held as a whole.
 - **An object that contains itself** is a `JsonException` in both libraries, after 64 levels.
   With a `JsonSerializerContext`, System.Text.Json can throw an `InvalidOperationException`
   instead. With `IgnoreCycles` both write the same nulls, and Odinson also finds a cycle that

@@ -51,13 +51,13 @@ is an error.
 | `Order? FromJson(ReadOnlyMemory<byte> utf8Json)` | The same |
 | `Order? FromJson(in ReadOnlySequence<byte> utf8Json)` | UTF-8 bytes in several pieces |
 | `Order? FromJson(string json)` | Text |
-| `Order? FromJson(Stream utf8Json)` | A stream, to its end |
+| `Order? FromJson(Stream utf8Json)` | A stream, to its end, a document of more than 1 MB in pieces |
 | `bool TryFromJson(ReadOnlySpan<byte> utf8Json, out Order? value)` | UTF-8 bytes. `false` if the JSON is wrong, in place of an exception |
 | `bool TryFromJson(ReadOnlySpan<byte> utf8Json, out Order? value, out JsonError error, out int bytePosition)` | The same, and says [what is wrong](#jsonerror) and where |
 | `bool TryFromJson(string json, out Order? value)` | Text. `false` if the JSON is wrong |
 | `bool TryFromJson(string json, out Order? value, out JsonError error, out int position)` | The same. The position is an index into the text |
 | `Order?[]? FromJsonArray(ReadOnlySpan<byte> utf8Json)` | An array of values |
-| `ValueTask<Order?> FromJsonAsync(Stream utf8Json, CancellationToken cancellationToken = default)` | A stream, to its end |
+| `ValueTask<Order?> FromJsonAsync(Stream utf8Json, CancellationToken cancellationToken = default)` | A stream, to its end, a document of more than 1 MB in pieces |
 | `ValueTask<Order?> FromJsonAsync(PipeReader utf8Json, CancellationToken cancellationToken = default)` | A pipe, to its end |
 | `IAsyncEnumerable<Order?> FromJsonArrayAsync(Stream utf8Json, CancellationToken cancellationToken = default)` | An array, one element at a time |
 | `IAsyncEnumerable<Order?> FromJsonLinesAsync(Stream utf8Json, CancellationToken cancellationToken = default)` | JSON lines, one value at a time |
@@ -102,7 +102,7 @@ versions may add values, so give a `switch` a default case.
 | `void WriteJson(IBufferWriter<byte> output)` | A buffer that grows, such as `ArrayBufferWriter<byte>` or a `PipeWriter` |
 | `void WriteJson(Stream output)` | A stream, a large document in parts of about 16 KB |
 | `bool TryWriteJson(Span<byte> destination, out int bytesWritten)` | Your own memory. `false` if it is too small |
-| `ValueTask WriteJsonAsync(Stream output, CancellationToken cancellationToken = default)` | A stream |
+| `ValueTask WriteJsonAsync(Stream output, CancellationToken cancellationToken = default)` | A stream, a document of more than 1 MB in parts of about 240 KB |
 | `ValueTask WriteJsonAsync(PipeWriter output, CancellationToken cancellationToken = default)` | A pipe, and flushes it |
 | `static ValueTask WriteJsonArrayAsync(Stream output, IAsyncEnumerable<Order?> values, CancellationToken cancellationToken = default)` | A stream, as an array, while the values come |
 | `static ValueTask WriteJsonLinesAsync(Stream output, IAsyncEnumerable<Order?> values, CancellationToken cancellationToken = default)` | A stream, one value on each line, while the values come |

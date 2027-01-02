@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using Odinson.Documents;
 using Odinson.Reading;
 
 namespace Odinson;
@@ -17,6 +18,9 @@ public ref partial struct JsonReader
     private const int MaxDepth = 64;
 
     private readonly ReadOnlySpan<byte> _json;
+
+    // Of a large document: what was read before the rest.
+    private readonly LargeValues? _large;
     private ReadOnlySpan<byte> _name;
     private int _position;
     private int _depth;
@@ -47,6 +51,13 @@ public ref partial struct JsonReader
         _json = utf8Json;
         _depth = depth;
         _position = position;
+    }
+
+    internal JsonReader(ReadOnlySpan<byte> utf8Json, int depth, LargeValues? large)
+    {
+        _json = utf8Json;
+        _depth = depth;
+        _large = large;
     }
 
     internal readonly JsonError Error => _error;
@@ -141,6 +152,11 @@ public ref partial struct JsonReader
     /// <summary>Reads the start of an array. False if it has no elements.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public bool StartArray() => Open((byte)'[', (byte)']');
+
+    /// <summary>After the start of a collection: the large one of which this is a piece, or that stands here and was read before. Otherwise null.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public readonly T? GetLarge<T>()
+        where T : class => _large?.CollectionAt(_position) as T;
 
     /// <summary>Goes to the next element of an array. False at its end.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
@@ -589,8 +605,10 @@ public ref partial struct JsonReader
     /// <summary>Throws the first error if there was one.</summary>
     internal readonly void ThrowIfFailed()
     {
-        if (Failed)
-            JsonErrors.Throw(_json, _error, _errorPosition, _fault);
+        if (!Failed)
+            return;
+        _large?.Throw(_error, _errorPosition, _fault);
+        JsonErrors.Throw(_json, _error, _errorPosition, _fault);
     }
 
     // The bytes that a string stands for, not checked to be UTF-8. For the types that are written as strings.
@@ -638,6 +656,19 @@ public ref partial struct JsonReader
 
     // A name was not UTF-8. Its value comes next.
     internal void FailName() => Fail(JsonError.InvalidText);
+
+    internal bool IsAt(byte next) => Peek() == next;
+
+    // The reader says of a name that is wrong that it is where the white space before it begins. After an opening brace it has
+    // already passed that, but a piece of an object has its brace in the place of a comma.
+    internal void MoveErrorInFirstName(int nameStart)
+    {
+        if (_error is JsonError.InvalidText or JsonError.InvalidValue && _errorPosition == nameStart)
+            _errorPosition = 1;
+    }
+
+    // Whether no further object or array can be opened.
+    internal readonly bool IsDeepest => _depth == MaxDepth;
 
     internal bool IsAtString() => Peek() == '"';
 

@@ -1,6 +1,14 @@
 hidden interface Odinson.Documents.IJsonHolder<T, TSelf> : IJson<TSelf> where TSelf : NotNullableValueTypeConstraint, DefaultConstructorConstraint, IJsonHolder<T, TSelf>, ValueType
   static abstract TSelf Hold(T? value)
   abstract T? Value { get; }
+hidden interface Odinson.Documents.IJsonPartWriter<T> where T : Contravariant
+  static abstract Void Write(ref JsonWriter writer, T? values)
+hidden sealed class Odinson.Documents.JsonArrayPieces<T> : JsonCollectionPieces
+  new(JsonPieceReader<T?[]> read)
+hidden abstract class Odinson.Documents.JsonCollectionPieces : JsonPieces
+  protected new(Boolean isObject)
+hidden sealed class Odinson.Documents.JsonDictionaryPieces<TKey, T> : JsonCollectionPieces
+  new(JsonPieceReader<IEnumerable<KeyValuePair<TKey, T?>>> read)
 hidden static class Odinson.Documents.JsonElements
   static T?[]? ReadArray<T>(ReadOnlySpan<Byte> utf8Json) where T : IJson<T>
   static IAsyncEnumerable<T?> ReadArrayAsync<T>(Stream utf8Json, CancellationToken cancellationToken) where T : IJson<T>
@@ -28,6 +36,25 @@ hidden static class Odinson.Documents.JsonHolders
   static ValueTask WriteAsync<T, THolder>(T? value, PipeWriter output, CancellationToken cancellationToken) where THolder : NotNullableValueTypeConstraint, DefaultConstructorConstraint, IJsonHolder<T, THolder>, ValueType
   static ValueTask WriteAsync<T, THolder>(T? value, Stream output, CancellationToken cancellationToken) where THolder : NotNullableValueTypeConstraint, DefaultConstructorConstraint, IJsonHolder<T, THolder>, ValueType
   static ValueTask WriteLinesAsync<T, THolder>(Stream output, IAsyncEnumerable<T?> values, CancellationToken cancellationToken) where THolder : NotNullableValueTypeConstraint, DefaultConstructorConstraint, IJsonHolder<T, THolder>, ValueType
+hidden sealed class Odinson.Documents.JsonListPieces<T> : JsonCollectionPieces
+  new(JsonPieceReader<IEnumerable<T?>> read)
+hidden sealed class Odinson.Documents.JsonMemberStart : ICloneable, ISerializable, MulticastDelegate
+  new(Object object, IntPtr method)
+  virtual IAsyncResult BeginInvoke(ReadOnlySpan<Byte> name, AsyncCallback callback, Object object)
+  virtual JsonPieces? EndInvoke(IAsyncResult result)
+  virtual JsonPieces? Invoke(ReadOnlySpan<Byte> name)
+hidden sealed class Odinson.Documents.JsonObjectPieces : JsonPieces
+  new(JsonMemberStart start)
+hidden sealed class Odinson.Documents.JsonPieceReader<T> : ICloneable, ISerializable, MulticastDelegate where T : Covariant
+  new(Object object, IntPtr method)
+  virtual IAsyncResult BeginInvoke(ref JsonReader reader, AsyncCallback callback, Object object)
+  virtual T? EndInvoke(ref JsonReader reader, IAsyncResult result)
+  virtual T? Invoke(ref JsonReader reader)
+hidden abstract class Odinson.Documents.JsonPieces
+  protected new(Boolean isObject)
+  static JsonPieces? Of<T>() where T : IJson<T>
+hidden sealed class Odinson.Documents.JsonSetPieces<T> : JsonCollectionPieces
+  new(JsonPieceReader<IEnumerable<T?>> read)
 hidden static class Odinson.Documents.JsonSource
   static T? Read<T>(in ReadOnlySequence<Byte> utf8Json) where T : IJson<T>
   static T? Read<T>(Stream utf8Json) where T : IJson<T>
@@ -99,6 +126,7 @@ hidden static class Odinson.Formats.JsonNumber
   static UInt64 ReadUnsigned(ref JsonReader reader, UInt64 maximum)
 interface Odinson.IJson<TSelf> where TSelf : IJson<TSelf>
   static abstract TSelf ReadJson(ref JsonReader reader)
+  hidden static virtual JsonPieces? StartPieces()
   abstract Void WriteJson(ref JsonWriter writer)
 readonly struct Odinson.JsonAny : IEquatable<JsonAny>, IJson<JsonAny>
   Boolean Equals(JsonAny other)
@@ -210,6 +238,7 @@ ref struct Odinson.JsonReader
   Double GetDouble()
   Int32 GetInt32()
   Int64 GetInt64()
+  hidden readonly T? GetLarge<T>() where T : ReferenceTypeConstraint
   ReadOnlySpan<Byte> GetPropertyName()
   Single GetSingle()
   String? GetString()
@@ -248,14 +277,20 @@ ref struct Odinson.JsonWriter
   hidden Void EndConverter(JsonConverterCall call)
   hidden Void FailKind()
   hidden readonly Boolean IsOpen(Object value)
+  hidden readonly Void KeepAll()
+  hidden Void PutArrayLater<T, TWriter>(IEnumerable<T?> values) where TWriter : IJsonPartWriter<T[]>
   hidden Void PutBoolean(Boolean value)
+  hidden Boolean PutCollectionStart(Byte open)
   hidden Void PutDecimal(Decimal value)
+  hidden Void PutDictionaryLater<TKey, T, TWriter>(IEnumerable<KeyValuePair<TKey, T?>> values) where TWriter : IJsonPartWriter<Dictionary<TKey, T>>
   hidden Void PutDouble(Double value)
   hidden Void PutEnd(Byte close)
   hidden Void PutEndOfOpen(Byte close)
+  hidden Void PutListLater<T, TWriter>(IEnumerable<T?> values) where TWriter : IJsonPartWriter<List<T>>
   hidden Void PutRaw(scoped ReadOnlySpan<Byte> json)
   hidden Void PutRelaxedString(scoped ReadOnlySpan<Char> text)
   hidden Void PutRelaxedStringOrNull(String? text)
+  hidden Void PutSetLater<T, TWriter>(IEnumerable<T?> values) where TWriter : IJsonPartWriter<HashSet<T>>
   hidden Void PutSigned(Int64 value)
   hidden Void PutSingle(Single value)
   hidden Boolean PutStart(Byte open)

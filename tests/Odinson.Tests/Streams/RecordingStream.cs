@@ -3,13 +3,15 @@ using System.Text;
 namespace Odinson.Tests.Streams;
 
 // Remembers what was written and where it was flushed, as a bar in the text. Refuses to be written to synchronously.
-internal sealed class RecordingStream(int failAtWrite = int.MaxValue) : Stream
+internal sealed class RecordingStream(int failAtWrite = int.MaxValue, Action<int>? onWrite = null) : Stream
 {
     private readonly MemoryStream _written = new();
 
     public string Text => Encoding.UTF8.GetString(_written.ToArray());
 
     public int Writes { get; private set; }
+
+    public int LongestWrite { get; private set; }
 
     public SemaphoreSlim Flushed { get; } = new(0);
 
@@ -33,7 +35,9 @@ internal sealed class RecordingStream(int failAtWrite = int.MaxValue) : Stream
         cancellationToken.ThrowIfCancellationRequested();
         if (++Writes >= failAtWrite)
             throw new IOException("The other end is gone.");
+        LongestWrite = Math.Max(LongestWrite, buffer.Length);
         _written.Write(buffer.Span);
+        onWrite?.Invoke(Writes);
     }
 
     public override Task FlushAsync(CancellationToken cancellationToken)

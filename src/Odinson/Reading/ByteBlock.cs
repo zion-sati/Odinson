@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
@@ -69,6 +70,16 @@ internal readonly struct ByteBlock
             return ReadByTwo(Vector256.LoadUnsafe(ref source), Vector256.LoadUnsafe(ref source, 32));
         Vector128<byte> a = Vector128.LoadUnsafe(ref source), b = Vector128.LoadUnsafe(ref source, 16), c = Vector128.LoadUnsafe(ref source, 32), d = Vector128.LoadUnsafe(ref source, 48);
         return AdvSimd.Arm64.IsSupported ? ReadByBits(a, b, c, d) : ReadByFour(a, b, c, d);
+    }
+
+    // Fewer than 64 bytes, with spaces after them.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static ByteBlock ReadLast(ReadOnlySpan<byte> rest)
+    {
+        Span<byte> bytes = stackalloc byte[Length];
+        bytes.Fill((byte)' ');
+        rest.CopyTo(bytes);
+        return Read(ref MemoryMarshal.GetReference(bytes));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

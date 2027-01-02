@@ -423,8 +423,8 @@ writes them again.
 
 **Streams of any length.** `FromJsonArrayAsync` and `FromJsonLinesAsync` read one element
 at a time and hold no more than that. `WriteJsonArrayAsync` and `WriteJsonLinesAsync` send
-elements while they come. Only waiting for bytes is asynchronous, so there is one parser
-for each type, not two.
+elements while they come. The collections of a single object of more than 1 MB are
+[read and written in pieces](docs/usage.md#async), so its JSON need not be in memory as a whole.
 
 **Wrong JSON without exceptions.** [`TryFromJson`](docs/usage.md#without-exceptions) says with
 its result whether it worked, and if you like also what is wrong and at which byte.

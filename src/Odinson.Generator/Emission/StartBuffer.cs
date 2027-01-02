@@ -22,8 +22,6 @@ internal sealed class StartBuffer(CodeWriter code)
         _isUsed = true;
         bool isList = kind == ValueKind.List;
         string list = $"global::System.Collections.Generic.List<{element}>";
-        code.Line("if (!reader.StartArray())");
-        code.Line($"    return {(isList ? $"new {list}()" : $"global::System.Array.Empty<{element}>()")};");
         code.Line($"var start = new {Name}<{element}>();");
         code.Line("int count = 0;");
         code.Line("bool more = true;");

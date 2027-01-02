@@ -21,7 +21,7 @@ namespace Odinson;
 public ref struct JsonWriter
 {
     private const int MaxDepth = 64;
-    private const int SmallestRequest = 256;
+    internal const int SmallestRequest = 256;
 
     // Room for every number.
     private const int LongestNumber = 128;
@@ -30,6 +30,9 @@ public ref struct JsonWriter
     private const int LongestPart = 4096;
 
     private readonly IBufferWriter<byte>? _output;
+
+    // Takes the collections of a large document, which are written later.
+    private readonly LaterPlaces? _places;
     private Span<byte> _buffer;
     private int _position;
     private int _depth;
@@ -60,6 +63,10 @@ public ref struct JsonWriter
     // For a value inside a document that is written value by value.
     internal JsonWriter(IBufferWriter<byte> output, int depth)
         : this(output) => _depth = depth;
+
+    // For a large document, whose collections are written later.
+    internal JsonWriter(PooledOutput output, LaterPlaces places)
+        : this(output) => _places = places;
 
     /// <summary>Writes into a buffer that does not grow.</summary>
     internal JsonWriter(Span<byte> destination) => _buffer = destination;
@@ -220,6 +227,31 @@ public ref struct JsonWriter
         PutByte(open);
         return true;
     }
+
+    /// <summary>The same for a collection. Also false if it is written later. Its method for that comes then.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool PutCollectionStart(byte open) => _places is null && PutStart(open);
+
+    /// <summary>Leaves a place for a list if it is written later. After an error it does nothing.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void PutListLater<T, TWriter>(IEnumerable<T> values)
+        where TWriter : IJsonPartWriter<List<T>> => _places?.AddList<T, TWriter>(TakePlace(), values);
+
+    /// <summary>The same for an array.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void PutArrayLater<T, TWriter>(IEnumerable<T> values)
+        where TWriter : IJsonPartWriter<T[]> => _places?.AddArray<T, TWriter>(TakePlace(), values);
+
+    /// <summary>The same for a set.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void PutSetLater<T, TWriter>(IEnumerable<T> values)
+        where TWriter : IJsonPartWriter<HashSet<T>> => _places?.AddSet<T, TWriter>(TakePlace(), values);
+
+    /// <summary>The same for a dictionary.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void PutDictionaryLater<TKey, T, TWriter>(IEnumerable<KeyValuePair<TKey, T>> values)
+        where TKey : notnull
+        where TWriter : IJsonPartWriter<Dictionary<TKey, T>> => _places?.AddDictionary<TKey, T, TWriter>(TakePlace(), values);
 
     /// <summary>Puts the start of this object or collection, or null if it contains itself. False then, and after an error:
     /// its content must not be written. Its end is for <see cref="PutEndOfOpen"/>.</summary>
@@ -536,6 +568,13 @@ public ref struct JsonWriter
 
     private readonly bool IsInObject => _depth > _floor && (_objects & Level) != 0;
 
+    private LaterPlaces.Place TakePlace()
+    {
+        BeginValue();
+        _due = Due.Comma;
+        return new LaterPlaces.Place(_position, _depth);
+    }
+
     private void AddNull()
     {
         BeginValue();
@@ -615,6 +654,13 @@ public ref struct JsonWriter
         _buffer = _output.GetSpan(Math.Max(length, SmallestRequest));
         return true;
     }
+
+    // The bracket that was put last.
+    internal void TakeBack() => _position--;
+
+    /// <summary>Comes before a value that perhaps can't be read from a second time.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public readonly void KeepAll() => (_output as PooledOutput)?.KeepAll();
 
     // Some outputs take nothing back, not even no bytes, before they have handed out a buffer.
     private void HandOver()

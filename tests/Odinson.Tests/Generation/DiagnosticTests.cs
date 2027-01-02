@@ -244,12 +244,12 @@ public sealed class DiagnosticTests
     {
         const string Source = " partial class A { public int X { get; set; } public List<string>? Y { get; set; } }";
         Assert.Equal(CodeOf("[Json]" + Source), CodeOf(Ignores + Source));
-        Assert.DoesNotContain("Open", CodeOf("[Json] partial class A { public List<A>? X { get; set; } }"), StringComparison.Ordinal);
+        Assert.DoesNotContain("UnlessOpen", CodeOf("[Json] partial class A { public List<A>? X { get; set; } }"), StringComparison.Ordinal);
 
         string code = CodeOf(Ignores + " partial class A { public List<A>? X { get; set; } public List<int>? Y { get; set; } }");
         Assert.Contains("PutStartUnlessOpen((byte)'{', this)", code, StringComparison.Ordinal);
         Assert.Contains("PutStartUnlessOpen((byte)'[', values)", code, StringComparison.Ordinal);
-        Assert.Contains("PutStart((byte)'[')", code, StringComparison.Ordinal);
+        Assert.Contains("PutCollectionStart((byte)'[')", code, StringComparison.Ordinal);
 
         // A struct would be boxed for it.
         Assert.DoesNotContain(", this)", CodeOf(Ignores + " partial struct A { public List<A>? X { get; set; } }"), StringComparison.Ordinal);

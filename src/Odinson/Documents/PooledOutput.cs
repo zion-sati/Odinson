@@ -8,8 +8,8 @@ internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter
 {
     protected const int InitialSize = 1024;
 
-    // Clearing a larger buffer each time would make every small value after a large one slow. And parts up to here are copied and
-    // cleared while the processor still has them near.
+    // Clearing a larger buffer each time would make every small value after a large one slow, unless they are all large. And parts
+    // up to here are copied and cleared while the processor still has them near.
     private const int LargestKept = 64 * 1024;
 
     // For large documents a new part is at least this share of what there is, or they would have too many.
@@ -41,6 +41,11 @@ internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter
 
     protected int Free => _buffer.Length - _length;
 
+    // Comes before something is written that perhaps can't be written again.
+    public virtual void KeepAll()
+    {
+    }
+
     // What was written. Comes last, before Dispose.
     public byte[] TakeBytes()
     {
@@ -56,7 +61,7 @@ internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter
         ReturnBefore();
         _buffer.AsSpan().Clear();
         _length = 0;
-        if (_buffer.Length <= LargestKept)
+        if (_buffer.Length <= Math.Max(LargestKept, size))
             return;
 
         // If there is no memory for the new one, the old one stays and goes back once, in Dispose.

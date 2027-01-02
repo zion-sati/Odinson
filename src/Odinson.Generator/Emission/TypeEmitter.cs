@@ -20,11 +20,11 @@ internal static class TypeEmitter
         code.Line("#pragma warning disable CS0612, CS0618 // The use of an obsolete member is the user's to judge.");
         code.Line();
         if (type.Extensions is null)
-            EmitPart(code, type, reads, writes, spelling);
+            EmitPart(code, type, methods, reads, writes, spelling);
         else
             new ExtensionEmitter(code, type).EmitStart(reads, writes, methods, spelling);
         var buffer = new StartBuffer(code);
-        new ValueMethodEmitter(code, methods, new CollectionBodies(code, reads, writes, spelling, buffer, type.IgnoresCycles), new ConverterBodies(code),
+        new ValueMethodEmitter(code, methods, new CollectionBodies(code, methods, reads, writes, spelling, buffer, type.IgnoresCycles), new ConverterBodies(code),
             new EnumBodies(code, spelling, string.Empty), new EnumBodies(code, spelling, "Key")).Emit();
         buffer.EmitType();
 
@@ -36,7 +36,7 @@ internal static class TypeEmitter
     }
 
     // The type's other part. The caller closes it.
-    private static void EmitPart(CodeWriter code, TypeModel type, ValueReadEmitter reads, ValueWriteEmitter writes, Spelling spelling)
+    private static void EmitPart(CodeWriter code, TypeModel type, ValueMethods methods, ValueReadEmitter reads, ValueWriteEmitter writes, Spelling spelling)
     {
         if (type.Namespace is not null)
             code.Open($"namespace {type.Namespace}");
@@ -52,6 +52,7 @@ internal static class TypeEmitter
             var read = new ReadMethodEmitter(code, reads, spelling, type);
             read.Emit();
             read.EmitInitSetters();
+            new PiecesEmitter(code, new PieceStarts(methods), new NameCalls(spelling, type), type).TryEmit($"static global::Odinson.Documents.JsonPieces global::Odinson.IJson<{type.TypeName}>.StartPieces()");
             code.Line();
         }
 

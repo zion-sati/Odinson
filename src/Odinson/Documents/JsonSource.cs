@@ -122,22 +122,20 @@ public static class JsonSource
         where T : IJson<T>
     {
         ArgumentNullException.ThrowIfNull(utf8Json);
-        var buffer = new WholeInput(utf8Json);
+        WholeInput input = WholeInput.For(utf8Json);
         try
         {
-            int read;
-            do
+            if (!input.TryRead())
             {
-                read = utf8Json.Read(buffer.GetFree().Span);
-                buffer.Fill(read);
+                input.Begin(T.StartPieces());
+                input.TryRead();
             }
-            while (read > 0);
 
-            return Read<T>(WithoutByteOrderMark(buffer.Join()));
+            return Finish<T>(input);
         }
         finally
         {
-            buffer.Return();
+            input.Return();
         }
     }
 
@@ -164,23 +162,30 @@ public static class JsonSource
     private static async ValueTask<T?> ReadToEndAsync<T>(Stream stream, CancellationToken cancellationToken)
         where T : IJson<T>
     {
-        var buffer = new WholeInput(stream);
+        WholeInput input = WholeInput.For(stream);
         try
         {
-            int read;
-            do
+            if (!await input.TryReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                read = await stream.ReadAsync(buffer.GetFree(), cancellationToken).ConfigureAwait(false);
-                buffer.Fill(read);
+                input.Begin(T.StartPieces());
+                await input.TryReadAsync(cancellationToken).ConfigureAwait(false);
             }
-            while (read > 0);
 
-            return Read<T>(WithoutByteOrderMark(buffer.Join()));
+            return Finish<T>(input);
         }
         finally
         {
-            buffer.Return();
+            input.Return();
         }
+    }
+
+    private static T? Finish<T>(WholeInput input)
+        where T : IJson<T>
+    {
+        JsonReader reader = input.Finish();
+        T? value = ReadValue<T>(ref reader);
+        input.Check(ref reader);
+        return value;
     }
 
     private static async ValueTask<T?> ReadToEndAsync<T>(PipeReader pipe, CancellationToken cancellationToken)
@@ -213,8 +218,6 @@ public static class JsonSource
             }
         }
     }
-
-    private static ReadOnlySpan<byte> WithoutByteOrderMark(ReadOnlySpan<byte> json) => json[ByteOrderMark.LengthIn(json)..];
 
     private static ReadOnlySequence<byte> WithoutByteOrderMark(in ReadOnlySequence<byte> json)
     {

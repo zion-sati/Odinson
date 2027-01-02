@@ -109,7 +109,7 @@ internal sealed class ValueClassifier(ConverterReader converters, TypeList list,
     }
 
     private ValueModel CreateJson(INamedTypeSymbol type, string? extensions) =>
-        Create(ValueKind.JsonType, type) with { CanHoldObjects = type.ToDisplayString() != WellKnownNames.Value, Extensions = extensions };
+        Create(ValueKind.JsonType, type) with { CanHoldObjects = type.ToDisplayString() != WellKnownNames.Value, CanHoldCollections = CollectionSearch.Of(list).FindsIn(type), Extensions = extensions };
 
     // One of .NET's that members can have. A list of types may name it too, which makes no difference for members: what they
     // say about its elements still counts.
@@ -160,7 +160,7 @@ internal sealed class ValueClassifier(ConverterReader converters, TypeList list,
             ValueKind.Nullable => $"Nullable{element.ReadableName}",
             _ => type.Name,
         };
-        return Create(kind, type) with { Element = element, ReadableName = readable, CanHoldObjects = element.CanHoldObjects, HasSmallElements = StructSize.IsSmall(elementType) };
+        return Create(kind, type) with { Element = element, ReadableName = readable, CanHoldObjects = element.CanHoldObjects, MayBeLazy = type.SpecialType == SpecialType.None && type.MetadataName == "IEnumerable`1", HasSmallElements = StructSize.IsSmall(elementType) };
     }
 
     private static ValueModel Create(ValueKind kind, ITypeSymbol type) =>

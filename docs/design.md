@@ -233,20 +233,33 @@ A `[Json]` type can't have a converter itself: it has generated code already.
 
 ## Async
 
-Only waiting for bytes is asynchronous. Parsing is not, so each type has **one**
-generated reader.
+Only waiting for bytes is asynchronous. Parsing is not.
 
-- **One value:** `FromJsonAsync` fills a buffer to the end and parses once. If the stream
-  knows its length, the buffer of a large document has exactly that size. The
-  whole document is in memory, where System.Text.Json reads it in pieces. For one huge
-  object, System.Text.Json needs less memory.
+- **One value:** `FromJsonAsync` fills a buffer to the end and parses once, as long as the
+  document is no larger than 1 MB.
+- **A larger one is read in pieces.** What makes an object large are its lists, dictionaries and
+  other collections. A scanner looks for the last comma between two elements of the one that is
+  open. What is before it gets brackets and is read as a small document by the same generated
+  methods, and the rest goes to the front of the buffer. Each byte is scanned once.
+- **All the rest is an outline:** the document's text with an empty collection in the place of each
+  large one. It is read at the end, by the reader of any other document. Where that finds an empty
+  collection, it asks whether a large one belongs there. So a type needs no second reader, only a
+  few lines that say which of its members are collections, and only programs that read from
+  a stream contain them. A long string that is a member goes into the outline as it comes, so it
+  needs as much memory as in one piece. Errors have the same message, path, line and position as in
+  one piece, and the first one counts.
 - **Many values:** `FromJsonArrayAsync` holds one element at a time. A small scanner
   looks only for the element's end. It remembers where it stopped, so each byte is
   scanned once however small the pieces are. Then the element is parsed once. Trying
   to parse a cut-off element again and again would be quadratic for small pieces and
   would run your constructors more than once.
-- **Writing** goes synchronously into a buffer, which is sent at the end. Many values
-  are sent about 16 KB at a time. If the next one isn't there yet, everything written so
+- **Writing** goes synchronously into a buffer, which is sent at the end. If that reaches 1 MB, it
+  is thrown away and the document is written once more, without its collections. Then these follow,
+  some elements at a time, and the next ones only after the last 240 KB are sent. So small
+  documents pay nothing for it, and a large one pays for 1 MB more. What perhaps can't be read from
+  twice, such as an `IEnumerable<T>` that is no collection, first says so, and then the document is
+  written as a whole.
+- Many values are sent about 16 KB at a time. If the next one isn't there yet, everything written so
   far goes out first, so nobody waits for a value that exists.
 - An error in one of many values says where it stands in the whole stream: line, column
   and, in an array, the element's number in the path.
@@ -258,8 +271,6 @@ generated reader.
 
 The few asynchronous methods live in the library, not in generated code. A net11.0
 target can compile them with runtime async; it is added if measurements show a gain.
-The same goes for a second, resumable reader for huge objects: only with a measured
-need, and with its cost in code for each type next to it.
 
 ## Size
 
