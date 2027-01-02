@@ -42,12 +42,15 @@ jobs:
       - name: Install .NET
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
+      # SDK 10 can't build for .NET 11.
       - name: Choose the SDK
         run: |
-          printf '{"sdk":{"version":"10.0.100","rollForward":"latestFeature"}}\n' > global.json
-          dotnet --version | grep '^10\.0\.'
+          printf '{"sdk":{"version":"11.0.100","rollForward":"latestFeature"}}\n' > global.json
+          dotnet --version | grep '^11\.0\.'
 
       - name: Test
         run: dotnet test tests/Odinson.Tests -c Release
@@ -59,7 +62,11 @@ jobs:
           dotnet pack src/Odinson -c Release -o artifacts -p:Version="$VERSION"
           test -f "artifacts/Odinson.$VERSION.nupkg"
           test -f "artifacts/Odinson.$VERSION.snupkg"
-          dotnet run --project tests/PackageConsumer -p:OdinsonVersion="$VERSION"
+          for framework in net10.0 net11.0; do
+            unzip -l "artifacts/Odinson.$VERSION.nupkg" "lib/$framework/Odinson.dll"
+            unzip -l "artifacts/Odinson.$VERSION.snupkg" "lib/$framework/Odinson.pdb"
+            dotnet run --project tests/PackageConsumer -f "$framework" -p:OdinsonVersion="$VERSION"
+          done
 
       - name: Keep the package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

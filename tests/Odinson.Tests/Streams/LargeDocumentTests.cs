@@ -234,10 +234,12 @@ public sealed class LargeDocumentTests
             return read;
         }
 
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        // Never at once.
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
+            await Task.Yield();
             cancellationToken.ThrowIfCancellationRequested();
-            return new(Read(buffer.Span));
+            return Read(buffer.Span);
         }
     }
 

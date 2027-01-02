@@ -7,7 +7,7 @@ This page says what Odinson does and why. The rule for everything not listed her
 
 | Part | Target | Job |
 | --- | --- | --- |
-| `Odinson` | net10.0 and later | The attribute, `JsonReader`, `JsonWriter`, `JsonAny`, streams |
+| `Odinson` | net10.0 and net11.0 | The attribute, `JsonReader`, `JsonWriter`, `JsonAny`, streams |
 | Generator, in the same package | netstandard2.0 | Writes one reader and one writer for each `[Json]` type and each listed one |
 
 `System.Text.Json` is part of every target. Odinson uses its attributes and its
@@ -269,8 +269,9 @@ Only waiting for bytes is asynchronous. Parsing is not.
   on every way out, cancellation included, and cleared before that, because a document
   can hold a password. Nothing blocks on a task.
 
-The few asynchronous methods live in the library, not in generated code. A net11.0
-target can compile them with runtime async; it is added if measurements show a gain.
+The few asynchronous methods live in the library, not in generated code. The build for
+net11.0 compiles them with runtime async: the runtime itself suspends and resumes them,
+without a state machine from the compiler. Nothing else differs between the two builds.
 
 ## Size
 
