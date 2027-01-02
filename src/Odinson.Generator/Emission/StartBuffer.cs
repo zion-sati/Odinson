@@ -3,7 +3,9 @@ using Odinson.Generator.Model;
 namespace Odinson.Generator.Emission;
 
 // Reads arrays and lists into a small buffer on the stack first. Most are short and end in it, and then get exactly the memory
-// they need. Growing from a few elements would leave a piece of memory behind at each step.
+// they need. Growing from a few elements would leave a piece of memory behind at each step. The elements leave the buffer one by
+// one. The runtime's copy of references, behind ToArray and AddRange, uses older vector instructions than the code that clears the
+// buffer, and newer Intel processors wait more than a hundred cycles each time one follows the other.
 internal sealed class StartBuffer(CodeWriter code)
 {
     private const int Length = 16;
@@ -30,7 +32,7 @@ internal sealed class StartBuffer(CodeWriter code)
         if (isList)
             EmitList(list, element, value);
         else
-            EmitArray(value);
+            EmitArray(element, value);
     }
 
     // The buffer's type, if something uses it.
@@ -48,15 +50,18 @@ internal sealed class StartBuffer(CodeWriter code)
     private void EmitList(string list, string element, string value)
     {
         code.Line($"var values = new {list}(more ? {2 * Length} : count);");
-        code.Line($"global::System.Collections.Generic.CollectionExtensions.AddRange<{element}>(values, start[..count]);");
+        code.Line("for (int i = 0; i < count; i++)");
+        code.Line("    values.Add(start[i]);");
         code.Line("for (; more; more = reader.NextElement())");
         code.Line($"    values.Add({value});");
         code.Line("return values;");
     }
 
-    private void EmitArray(string value)
+    private void EmitArray(string element, string value)
     {
-        code.Line("var values = start[..count].ToArray();");
+        code.Line($"var values = global::System.GC.AllocateUninitializedArray<{element}>(count);");
+        code.Line("for (int i = 0; i < count; i++)");
+        code.Line("    values[i] = start[i];");
         code.Line("if (!more)");
         code.Line("    return values;");
         code.Line();
