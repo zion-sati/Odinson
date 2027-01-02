@@ -39,22 +39,14 @@ internal static class MemberWalker
             // A space, or a line end and the next line's spaces.
             if (At(json, position) is not ((byte)' ' or (byte)'\n'))
                 return NotFound;
-            position += At(json, position) == '\n' ? 1 + CountSpaces(json, position + 1) : 1;
-            if (At(json, position) != '"')
+            position = At(json, position) == '\n' ? WhiteSpace.SkipSpaces(json, position + 1) : position + 1;
+            if (position >= json.Length || At(json, position) != '"')
                 return NotFound;
         }
 
         start = position + 1;
         int quote = FindQuote(json, start);
         return quote != NotFound && quote + 1 < json.Length && At(json, quote + 1) == ':' ? quote : NotFound;
-    }
-
-    // At most 16.
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int CountSpaces(ReadOnlySpan<byte> json, int position)
-    {
-        Vector128<byte> others = ~Vector128.Equals(Read(json, position), Vector128.Create((byte)' '));
-        return FirstOf(others, Vector128<byte>.Count);
     }
 
     // The quote that ends a string without escapes.

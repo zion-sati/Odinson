@@ -26,6 +26,9 @@ public ref partial struct JsonReader
     // Whether the walker may look for members. Where it finds a fault, the reader goes on alone, or each step would look again.
     private bool _isWalkable = true;
 
+    // Whether there was white space before. Without it, none is looked for before each name.
+    private bool _hasSpace;
+
     // For an error whose text says more than its kind.
     private JsonFault? _fault;
 
@@ -78,8 +81,28 @@ public ref partial struct JsonReader
     public bool TryReadName(ReadOnlySpan<byte> name)
     {
         if (!_json[_position..].StartsWith(name))
-            return false;
+            return _hasSpace && TryReadIndentedName(name);
         _position += name.Length;
+        return true;
+    }
+
+    // The same with white space after the comma. The one space after the colon goes along.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryReadIndentedName(ReadOnlySpan<byte> name)
+    {
+        ReadOnlySpan<byte> json = _json;
+        int position = _position;
+        if (name[0] != ',' || json.Length - position < 2 || json[position] != ',' || json[position + 1] > ' ')
+            return false;
+        position++;
+        WhiteSpace.Skip(json, ref position);
+        name = name[1..];
+        if (!json[position..].StartsWith(name))
+            return false;
+        position += name.Length;
+        if (position < json.Length && json[position] == ' ')
+            position++;
+        _position = position;
         return true;
     }
 
@@ -599,7 +622,11 @@ public ref partial struct JsonReader
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private int PeekPastSpace() => WhiteSpace.Skip(_json, ref _position);
+    private int PeekPastSpace()
+    {
+        _hasSpace = true;
+        return WhiteSpace.Skip(_json, ref _position);
+    }
 
     // Apart, because each generated type and each list would hold a copy of it otherwise.
     [MethodImpl(MethodImplOptions.NoInlining)]
