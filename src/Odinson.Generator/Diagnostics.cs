@@ -75,11 +75,15 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor HalfACharacter = Error("ODIN023", "The JSON name is no text",
         "The JSON name of '{0}' has half of a surrogate pair");
 
+    public static readonly DiagnosticDescriptor IdleInference = new("ODIN024", "The switch has no effect",
+        "InferClosedTypePolymorphism has no effect on '{0}', as its [JsonDerivedType] attributes say which derived types it has", "Odinson",
+        DiagnosticSeverity.Warning, isEnabledByDefault: true);
+
     private static readonly Dictionary<string, DiagnosticDescriptor> ById = new[]
     {
         NotPartial, UnsupportedType, UnsupportedMember, UnsupportedAttribute, NoConstructor, UnboundParameter, SameName, NotAccessible, NotFilled, OldLanguage,
         RequiredIsIgnored, UnusableConverter, NoNumbers, UnusableExtraMembers, UnusableDerivedTypes,
-        MixedReferenceHandling, UnsupportedReferenceHandler, Misplaced, OldLanguageForList, OwnMethod, IgnoresAll, IdleCondition, HalfACharacter,
+        MixedReferenceHandling, UnsupportedReferenceHandler, Misplaced, OldLanguageForList, OwnMethod, IgnoresAll, IdleCondition, HalfACharacter, IdleInference,
     }.ToDictionary(static descriptor => descriptor.Id);
 
     public static DiagnosticDescriptor Find(string id) => ById[id];

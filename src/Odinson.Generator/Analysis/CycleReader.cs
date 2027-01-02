@@ -55,7 +55,7 @@ internal sealed class CycleReader(Compilation compilation, int handler, Cancella
                 return true;
         }
 
-        var derived = new DerivedTypesReader(type, attributes);
+        var derived = new DerivedTypesReader(type, attributes, () => ClosedTypes.Of(compilation));
         derived.Read();
         return classifier.JsonTypes.Concat(derived.JsonTypes.Where(listed => !SymbolEqualityComparer.Default.Equals(listed, type))).Any(contained => CanHoldCycle(contained, list));
     }

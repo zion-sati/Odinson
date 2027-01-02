@@ -10,7 +10,7 @@ using Odinson.Generator.Model;
 namespace Odinson.Generator.Analysis;
 
 // Turns a [Json] type into its model, or into diagnostics that say why not. The entry is the attribute of a listed type.
-internal sealed class TypeReader(Compilation compilation, CancellationToken cancellation, AttributeData? entry = null)
+internal sealed class TypeReader(Compilation compilation, CancellationToken cancellation, AttributeData? entry = null, ClosedTypes? closedTypes = null)
 {
     private readonly TypeList _list = TypeList.Of(compilation);
     private readonly List<DiagnosticModel> _diagnostics = [];
@@ -170,10 +170,13 @@ internal sealed class TypeReader(Compilation compilation, CancellationToken canc
         foreach (string name in DerivedTypesReader.MemberNames(type).Where(name => members.Any(item => item.Member.JsonName == name)))
             Report(Diagnostics.UnusableDerivedTypes, type, type.Name, $"its member '{name}' has the name of the one that says the type");
 
-        var derived = new DerivedTypesReader(type, attributes);
+        var derived = new DerivedTypesReader(type, attributes, () => closedTypes ?? ClosedTypes.Of(compilation));
         DerivedTypesModel? derivedTypes = derived.Read();
         if (derived.Problem is { } trouble)
             Report(Diagnostics.UnusableDerivedTypes, type, type.Name, trouble);
+
+        if (ClosedTypes.IsAskedFor(type) && !DerivedTypesReader.InfersList(type))
+            Report(Diagnostics.IdleInference, type, type.Name);
 
         ReportMix(type, settings.ReferenceHandler, _contained.Concat(derived.JsonTypes));
 

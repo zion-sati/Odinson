@@ -185,7 +185,7 @@ The other public methods of both types are for the generated code.
 | ODIN012 | The converter can't be used. The message says why | Give it [the two static methods](#in-a-converter), with exactly the type of the member |
 | ODIN013 | `[JsonNumberHandling]` is on a member that has no numbers | Remove it. On a type it is for all numbers in it |
 | ODIN014 | `[JsonExtensionData]` is on a member that can't be used for it. The message says why | Make it a `Dictionary<string, JsonAny>` with a getter and a setter |
-| ODIN015 | The list of derived types can't be used. The message says why | Each type in it derives from the class with the list, has `[Json]`, isn't abstract and has a name of its own |
+| ODIN015 | The list of derived types can't be used. The message says why | Each type in it derives from the class with the list, has `[Json]`, isn't abstract and has a name of its own. With `InferClosedTypePolymorphism` the class is `closed` |
 | ODIN016 | A type and one that it contains don't agree on `ReferenceHandler`, and a cycle is possible | Set `IgnoreCycles` on both, or on neither |
 | ODIN017 | The `ReferenceHandler` isn't supported | Use `IgnoreCycles`, or System.Text.Json for `Preserve` |
 | ODIN018 | `[Json]` is twice on a type, names another type there, or names none on an assembly | `[Json]` marks the type it is on. `[assembly: Json(typeof(Page<Order>))]` lists one |
@@ -194,3 +194,4 @@ The other public methods of both types are for the generated code.
 | ODIN021 | A condition of `Always` for all members of a type | Use another condition, or remove `[Json]` from the type |
 | ODIN022 | A warning: `WhenWriting` or `WhenReading` is the `DefaultIgnoreCondition`, where System.Text.Json gives it no effect | From .NET 11 on, put `[JsonIgnore(Condition = ...)]` on the type. Before, on the members |
 | ODIN023 | The name in `[JsonPropertyName]` has half of a surrogate pair, such as `"a\ud800"`, which JSON in UTF-8 can't hold | Write the whole pair, or another name |
+| ODIN024 | A warning: `InferClosedTypePolymorphism` is on a class with `[JsonDerivedType]`, where it has no effect, as in System.Text.Json | Remove the one that you don't need |

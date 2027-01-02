@@ -190,6 +190,10 @@ The JSON differs: an `object` member has no `$type`. It is what System.Text.Json
 the same attributes. `[JsonDerivedType(typeof(Circle))]`, without a name, leaves `$type` out,
 but then nothing can tell which type to read. See [Derived types](usage.md#derived-types).
 
+With C# 15 and .NET 11, a `closed` class needs no list:
+`[JsonPolymorphic(InferClosedTypePolymorphism = true)]` works as in System.Text.Json. See
+[Closed classes](usage.md#closed-classes).
+
 ### The type depends on another member: read it in two steps
 
 An event often comes as its name and a payload. Keep the payload as `JsonAny`, look at the

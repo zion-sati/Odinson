@@ -1085,6 +1085,43 @@ Card { Amount = 9.5, Last4 = 4242 }
   `UnknownDerivedTypeHandling` writes an object that isn't listed as the base type or as the
   nearest one that is.
 
+### Closed classes
+
+Only types of its own project can derive from a `closed` class of C# 15, so there the compiler
+knows the list. With .NET 11, `InferClosedTypePolymorphism` uses it:
+
+```csharp
+using System.Text.Json.Serialization;
+using Odinson;
+
+Shape shape = new Circle(2);
+Console.WriteLine(shape.ToJson());
+Console.WriteLine(Shape.FromJson("""{"$type":"Square","Side":3}"""));
+
+[Json]
+[JsonPolymorphic(InferClosedTypePolymorphism = true)]
+public closed partial record Shape;
+
+[Json]
+public partial record Circle(double Radius) : Shape;
+
+[Json]
+public partial record Square(double Side) : Shape;
+```
+
+```text
+{"$type":"Circle","Radius":2}
+Square { Side = 3 }
+```
+
+- The name is that of the class, without its namespace. So renaming a class changes the JSON.
+- A derived class without `[Json]` is a compiler error that says which one it is.
+- If a derived class is closed too, those that derive from it are in the list in its place. What
+  derives from a class that isn't closed is not in the list.
+- With a `[JsonDerivedType]` on the class, only those attributes count, and a warning says so.
+
+The list and its rules are those of System.Text.Json.
+
 ## Errors
 
 Wrong JSON throws a `System.Text.Json.JsonException`. It says where the error is: the path to

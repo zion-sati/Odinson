@@ -411,7 +411,8 @@ adds the same methods to a generic type, a list, or a class from another library
 ```
 
 **Derived types.** `[JsonDerivedType]` on a base class says which types there are. The
-member that names the type may stand anywhere in the object.
+member that names the type may stand anywhere in the object. A
+[`closed` class](docs/usage.md#closed-classes) of C# 15 needs no such list.
 
 **JSON you don't know.** [`JsonAny`](docs/usage.md#json-you-dont-know) holds a value of
 any shape. With `[JsonExtensionData]` a type keeps the members that it doesn't know, and

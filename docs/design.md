@@ -151,6 +151,11 @@ that is one comparison. Then the listed type's own method reads the object from 
 The generator knows the whole list, so there is no table and no lookup by `Type`. A type
 that has no list and is in none has the same code as before.
 
+For a closed class the generator finds the derived types itself. It keeps an index of the
+project's classes that have a base, made from the syntax alone, and looks up those that name the
+closed class. An edit that adds or removes none leaves the index as it is. From there on the
+list is like one from attributes, so the generated code is the same.
+
 Naming is a setting of the type:
 `[Json(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]`. The names are made when you build,
 so it costs nothing at run time. `UseStringEnumConverter = true` is the second one. As the

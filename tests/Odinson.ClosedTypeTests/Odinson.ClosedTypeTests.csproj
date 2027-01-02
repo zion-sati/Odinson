@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Closed classes need .NET 11 and C# 15, which SDK 10 doesn't have. So they aren't in the solution. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15.0</LangVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
+    <Using Include="Xunit" />
+    <Using Include="Odinson.JsonAttribute" Alias="JsonAttribute" />
+    <Compile Include="../Odinson.Tests/Documentation/CodeBlock.cs" LinkBase="Documentation" />
+    <Content Include="../../docs/usage.md" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../src/Odinson/Odinson.csproj" />
+    <ProjectReference Include="../../src/Odinson.Generator/Odinson.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+  </ItemGroup>
+</Project>

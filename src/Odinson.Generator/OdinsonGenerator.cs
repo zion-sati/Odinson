@@ -17,8 +17,14 @@ public sealed class OdinsonGenerator : IIncrementalGenerator
         IncrementalValuesProvider<GenerationResult> results = context.SyntaxProvider.ForAttributeWithMetadataName(
             WellKnownNames.JsonAttribute,
             static (node, _) => node is TypeDeclarationSyntax and not InterfaceDeclarationSyntax,
-            static (match, cancellation) => new TypeReader(match.SemanticModel.Compilation, cancellation).Read((INamedTypeSymbol)match.TargetSymbol))
+            static (match, cancellation) => match.TargetSymbol is INamedTypeSymbol type && !IsReadApart(type)
+                ? new TypeReader(match.SemanticModel.Compilation, cancellation).Read(type)
+                : null)
+            .Where(static result => result is not null)
+            .Select(static (result, _) => result!)
             .WithTrackingName("Types");
+
+        IncrementalValuesProvider<GenerationResult> closed = ReadClosedTypes(context).WithTrackingName("Closed");
 
         IncrementalValuesProvider<GenerationResult> listed = context.SyntaxProvider.ForAttributeWithMetadataName(
             WellKnownNames.JsonAttribute,
@@ -29,6 +35,7 @@ public sealed class OdinsonGenerator : IIncrementalGenerator
             .WithTrackingName("Listed");
 
         context.RegisterSourceOutput(results, Write);
+        context.RegisterSourceOutput(closed, Write);
         context.RegisterSourceOutput(listed, Write);
         context.RegisterSourceOutput(listed.Where(static result => result.Type is not null).Collect().Select(static (all, _) => all.Length > 0), static (output, isNeeded) =>
         {
@@ -36,6 +43,31 @@ public sealed class OdinsonGenerator : IIncrementalGenerator
                 output.AddSource("Microsoft.CodeAnalysis.EmbeddedAttribute.g.cs", ExtensionEmitter.EmbeddedAttribute);
         });
     }
+
+    // Which types derive from a closed class can change with any file. So these few types are read apart, with an index of the
+    // project's declarations that an edit elsewhere leaves as it is.
+    private static IncrementalValuesProvider<GenerationResult> ReadClosedTypes(IncrementalGeneratorInitializationContext context)
+    {
+        IncrementalValuesProvider<string> names = context.SyntaxProvider.ForAttributeWithMetadataName(
+            WellKnownNames.PolymorphicAttribute,
+            static (node, _) => node is TypeDeclarationSyntax and not InterfaceDeclarationSyntax,
+            static (match, _) => match.TargetSymbol is INamedTypeSymbol type && ValueClassifier.HasJsonAttribute(type) && IsReadApart(type) ? SymbolNames.InMetadata(type) : null)
+            .Where(static name => name is not null)
+            .Select(static (name, _) => name!);
+        IncrementalValueProvider<EquatableArray<DeclarationModel>> declarations = context.SyntaxProvider.CreateSyntaxProvider(
+            static (node, _) => DeclarationReader.IsNeeded(node),
+            static (match, _) => DeclarationReader.Read(match.Node))
+            .Collect()
+            .Select(static (all, _) => new EquatableArray<DeclarationModel>([.. all]));
+        return names.Combine(declarations).Combine(context.CompilationProvider).Select(static (source, cancellation) =>
+        {
+            ((string name, EquatableArray<DeclarationModel> all), Compilation compilation) = source;
+            return new TypeReader(compilation, cancellation, closedTypes: new ClosedTypes(compilation, all)).Read(compilation.Assembly.GetTypeByMetadataName(name)!);
+        });
+    }
+
+    // One that is local to its file has no name by which it could be found again, and is an error anyway.
+    private static bool IsReadApart(INamedTypeSymbol type) => DerivedTypesReader.InfersList(type) && !type.IsFileLocal;
 
     private static void Write(SourceProductionContext output, GenerationResult result)
     {

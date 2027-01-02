@@ -5,11 +5,13 @@ using Odinson.Generator.Model;
 
 namespace Odinson.Generator.Analysis;
 
-// Reads a type's list of derived types, which are its [JsonDerivedType] attributes.
-internal sealed class DerivedTypesReader(INamedTypeSymbol owner, JsonAttributes attributes)
+// Reads a type's list of derived types, which are its [JsonDerivedType] attributes. Without any, a closed class can have those
+// that the compiler knows.
+internal sealed class DerivedTypesReader(INamedTypeSymbol owner, JsonAttributes attributes, System.Func<ClosedTypes> closedTypes)
 {
+    public const string Settings = "JsonPolymorphic";
+
     private const string Attribute = "JsonDerivedType";
-    private const string Settings = "JsonPolymorphic";
 
     private readonly HashSet<ITypeSymbol> _types = new(SymbolEqualityComparer.Default);
     private readonly HashSet<object> _names = [];
@@ -18,7 +20,12 @@ internal sealed class DerivedTypesReader(INamedTypeSymbol owner, JsonAttributes 
     // Why the list can't be used.
     public string? Problem { get; private set; }
 
-    public static bool HasList(INamedTypeSymbol type) => JsonAttributes.All(type, Attribute).Any();
+    public static bool HasList(INamedTypeSymbol type) => HasOwnList(type) || ClosedTypes.IsAskedFor(type);
+
+    // Whether the derived types have to be found. A list of its own takes their place.
+    public static bool InfersList(INamedTypeSymbol type) => ClosedTypes.IsAskedFor(type) && !HasOwnList(type);
+
+    private static bool HasOwnList(ITypeSymbol type) => JsonAttributes.All(type, Attribute).Any();
 
     // Whether the type is in the list of a base type, or has one itself.
     public static bool IsListed(INamedTypeSymbol type) => HasList(type) || Lists(type).Any();
@@ -33,7 +40,7 @@ internal sealed class DerivedTypesReader(INamedTypeSymbol owner, JsonAttributes 
     // Null if there is no list, or a problem.
     public DerivedTypesModel? Read()
     {
-        DerivedTypeModel[] types = [.. JsonAttributes.All(owner, Attribute).Select(Read).OfType<DerivedTypeModel>()];
+        DerivedTypeModel[] types = InfersList(owner) ? Infer() : [.. JsonAttributes.All(owner, Attribute).Select(Read).OfType<DerivedTypeModel>()];
         string memberName = MemberName(attributes);
         if (types.Length == 0 && attributes.Has(Settings))
             Problem ??= "it lists none with [JsonDerivedType]";
@@ -52,7 +59,23 @@ internal sealed class DerivedTypesReader(INamedTypeSymbol owner, JsonAttributes 
     {
         if (TypeOf(attribute) is not { } type)
             return null;
-        object? name = attribute.ConstructorArguments.Length > 1 ? attribute.ConstructorArguments[1].Value : null;
+        return Read(type, attribute.ConstructorArguments.Length > 1 ? attribute.ConstructorArguments[1].Value : null);
+    }
+
+    private DerivedTypeModel[] Infer()
+    {
+        INamedTypeSymbol[] types = [.. closedTypes().Find(owner)];
+        string[] unmarked = [.. types.Where(static type => !ValueClassifier.HasJsonAttribute(type)).Select(static type => $"'{type.Name}'")];
+        Problem = !ClosedClass.Is(owner) ? "it isn't closed, so others could derive from it. Declare it closed, or list its derived types with [JsonDerivedType]"
+            : types.Length == 0 ? "nothing derives from it"
+            : unmarked.Length > 0 ? $"{string.Join(", ", unmarked)} {(unmarked.Length == 1 ? "has" : "have")} no [Json]"
+            : types.FirstOrDefault(type => AccessOf(type) < AccessOf(owner)) is { } hidden ? $"'{hidden.Name}' is less accessible than it is"
+            : null;
+        return [.. types.Select(type => Read(type, type.Name))];
+    }
+
+    private DerivedTypeModel Read(ITypeSymbol type, object? name)
+    {
         Problem ??= Check(type, name);
         return new DerivedTypeModel(SymbolNames.Of(type), name as string, name as int?)
         {
@@ -73,7 +96,16 @@ internal sealed class DerivedTypesReader(INamedTypeSymbol owner, JsonAttributes 
 
     // The types from the type up that have it in their list.
     private static IEnumerable<ITypeSymbol> Lists(INamedTypeSymbol type) =>
-        Upward(type).Where(level => JsonAttributes.All(level, Attribute).Any(attribute => SymbolEqualityComparer.Default.Equals(TypeOf(attribute), type)));
+        Upward(type).Where(level => JsonAttributes.All(level, Attribute).Any(attribute => SymbolEqualityComparer.Default.Equals(TypeOf(attribute), type)) ||
+            (level is INamedTypeSymbol owner && InfersList(owner) && ClosedTypes.IsFoundFor(owner, type)));
+
+    // The least of the type and those around it. A larger number is seen by more.
+    private static int AccessOf(ITypeSymbol type) => System.Math.Min(type.DeclaredAccessibility switch
+    {
+        Accessibility.Public => 3,
+        Accessibility.Internal or Accessibility.ProtectedOrInternal => 2,
+        _ => 1,
+    }, type.ContainingType is { } outer ? AccessOf(outer) : int.MaxValue);
 
     private static ITypeSymbol? TypeOf(AttributeData attribute) =>
         attribute.ConstructorArguments.Length > 0 ? attribute.ConstructorArguments[0].Value as ITypeSymbol : null;
