@@ -6,11 +6,15 @@ and on which machines is explained in the [README](../README.md#less-work-less-t
 - `count-instructions.sh` counts the instructions of each operation as Native AOT and prints its best time.
 - `count-instructions-netwasm.sh` counts them on WebAssembly with NetWasm.
 - `measure-size.sh` builds programs with 10 and 30 types and prints their sizes.
-- `compare-with-simdjson.sh` reads the `twitter.json` of [simdjson](https://github.com/simdjson/simdjson), a fast JSON parser
-  for C++, and writes what it read, with both libraries and with simdjson, with the JIT and as Native AOT. Both libraries write
-  twice: with their usual escapes, and with the letters as they are, as simdjson writes them.
+- `compare-with-simdjson.sh` runs two tests with [simdjson](https://github.com/simdjson/simdjson), a fast JSON parser for C++,
+  with the JIT and as Native AOT. `tweets` reads simdjson's `twitter.json` and writes what it read, with both libraries and with
+  simdjson. Both libraries write twice: with their usual escapes, and with the letters as they are, as simdjson writes them.
+  `files` does the same with the four files of `compare-with-rust.sh`, and prints the mean of two seconds as it does. The C++
+  programs use the mimalloc allocator, as the Rust programs do. glibc's own made simdjson take five times as long to write the
+  tweets on the i7.
 - `compare-with-rust.sh` reads four files and writes what it read, with both libraries and with serde_json and sonic-rs, two JSON
   libraries for Rust, with the JIT and as Native AOT. It prints the mean of two seconds of work, so the garbage collector's share is in it.
+- `fetch-files.sh` gets the files that these two read. They call it themselves.
 - `measure-web-server.sh` counts the requests that an ASP.NET Core server answers a second with each library. The server has half
   of the cores and the client the other half: two and two on the i7, three and three on the M1. The numbers in the README are the
   medians of five runs of 15 seconds, each with a new server, after 12 seconds of warm-up.
