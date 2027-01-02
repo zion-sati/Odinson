@@ -9,6 +9,8 @@ and on which machines is explained in the [README](../README.md#less-work-less-t
 - `compare-with-simdjson.sh` reads the `twitter.json` of [simdjson](https://github.com/simdjson/simdjson), a fast JSON parser
   for C++, and writes what it read, with both libraries and with simdjson, with the JIT and as Native AOT. Both libraries write
   twice: with their usual escapes, and with the letters as they are, as simdjson writes them.
+- `compare-with-rust.sh` reads four files and writes what it read, with both libraries and with serde_json and sonic-rs, two JSON
+  libraries for Rust, with the JIT and as Native AOT. It prints the mean of two seconds of work, so the garbage collector's share is in it.
 - `measure-web-server.sh` counts the requests that an ASP.NET Core server answers a second with each library. The server has half
   of the cores and the client the other half: two and two on the i7, three and three on the M1. The numbers in the README are the
   medians of five runs of 15 seconds, each with a new server, after 12 seconds of warm-up.
