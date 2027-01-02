@@ -38,7 +38,7 @@ public sealed partial class DocumentationTests
     [MemberData(nameof(Pages))]
     public void EveryPieceOfCodeDoesWhatThePageSays(string page)
     {
-        CodeBlock[] blocks = [.. CodeBlock.In(Path.Combine(Root, page))];
+        CodeBlock[] blocks = [.. CodeBlock.In(Path.Combine(Root, page)).Where(static block => !block.NeedsClosedClasses)];
         foreach (CodeBlock block in blocks)
         {
             if (block.IsGenerated)

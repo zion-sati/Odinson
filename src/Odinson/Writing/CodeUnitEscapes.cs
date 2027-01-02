@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Odinson.Writing;
 
@@ -21,19 +22,15 @@ internal static class CodeUnitEscapes
         ref byte target = ref MemoryMarshal.GetReference(destination);
         int count = 0;
         int ends = Math.Min(text.Length, (destination.Length - Spare) / Length);
-        for (; ends - count >= Vector128<ushort>.Count; count += Vector128<ushort>.Count)
-        {
-            Vector128<ushort> units = Vector128.LoadUnsafe(ref source, (nuint)count);
-            if (Vector128.LessThanAny(units, Vector128.Create((ushort)128)) ||
-                Vector128.EqualsAny(units & Vector128.Create((ushort)0xF800), Vector128.Create((ushort)0xD800)))
-            {
-                break;
-            }
 
-            ref byte place = ref Unsafe.Add(ref target, count * Length);
-            (Vector128<byte> first, Vector128<byte> second) = ToDigits(units);
-            WriteFour(first, ref place);
-            WriteFour(second, ref Unsafe.Add(ref place, 4 * Length));
+        // Most rows are shorter than sixteen where a text is mixed, so eight come first each time.
+        while (ends - count >= Vector128<ushort>.Count && TryWriteEight(ref Unsafe.Add(ref source, count), ref Unsafe.Add(ref target, count * Length)))
+        {
+            count += Vector128<ushort>.Count;
+            if (!Avx2.IsSupported)
+                continue;
+            while (ends - count >= Vector256<ushort>.Count && TryWriteSixteen(ref Unsafe.Add(ref source, count), ref Unsafe.Add(ref target, count * Length)))
+                count += Vector256<ushort>.Count;
         }
 
         ends = Math.Min(text.Length, destination.Length / Length);
@@ -44,6 +41,55 @@ internal static class CodeUnitEscapes
         }
 
         return count;
+    }
+
+    // Writes 52 bytes, of which 48 count, if all eight characters need an escape by themselves.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryWriteEight(ref ushort source, ref byte target)
+    {
+        Vector128<ushort> units = Vector128.LoadUnsafe(ref source);
+        if (Vector128.LessThanAny(units, Vector128.Create((ushort)128)) ||
+            Vector128.EqualsAny(units & Vector128.Create((ushort)0xF800), Vector128.Create((ushort)0xD800)))
+        {
+            return false;
+        }
+
+        (Vector128<byte> first, Vector128<byte> second) = ToDigits(units);
+        WriteFour(first, ref target);
+        WriteFour(second, ref Unsafe.Add(ref target, 4 * Length));
+        return true;
+    }
+
+    // The same for sixteen: 100 bytes, of which 96 count.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryWriteSixteen(ref ushort source, ref byte target)
+    {
+        Vector256<ushort> units = Vector256.LoadUnsafe(ref source);
+        if (Vector256.LessThanAny(units, Vector256.Create((ushort)128)) ||
+            Vector256.EqualsAny(units & Vector256.Create((ushort)0xF800), Vector256.Create((ushort)0xD800)))
+        {
+            return false;
+        }
+
+        WriteSixteen(units, ref target);
+        return true;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void WriteSixteen(Vector256<ushort> units, ref byte target)
+    {
+        Vector256<byte> odd = ((units >> 12) | (units << 4 & Vector256.Create((ushort)0x0F00))).AsByte();
+        Vector256<byte> even = ((units >> 8 & Vector256.Create((ushort)0x000F)) | (units << 8 & Vector256.Create((ushort)0x0F00))).AsByte();
+        Vector256<byte> digits = Vector256.Create("0123456789ABCDEF0123456789ABCDEF"u8);
+        odd = Avx2.Shuffle(digits, odd);
+        even = Avx2.Shuffle(digits, even);
+
+        // Each half has four characters: 0 to 3 and 8 to 11, and the others. Every store spills into the place of the next one.
+        (Vector256<byte> low, Vector256<byte> high) = (Avx2.UnpackLow(odd, even), Avx2.UnpackHigh(odd, even));
+        WriteFour(low.GetLower(), ref target);
+        WriteFour(high.GetLower(), ref Unsafe.Add(ref target, 4 * Length));
+        WriteFour(low.GetUpper(), ref Unsafe.Add(ref target, 8 * Length));
+        WriteFour(high.GetUpper(), ref Unsafe.Add(ref target, 12 * Length));
     }
 
     // The digits of four characters and of the next four.

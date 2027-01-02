@@ -9,7 +9,8 @@ internal static class JsonPath
     // What a level holds for a member: its name begins at FirstName - level.
     private const int FirstName = -2;
 
-    public static string Find(ReadOnlySpan<byte> before)
+    // The first element of an outermost array has the index first.
+    public static string Find(ReadOnlySpan<byte> before, int first = 0)
     {
         // For each open object or array: the element's index, InObject, or where the member's name begins.
         var levels = new int[8];
@@ -32,7 +33,8 @@ internal static class JsonPath
                     if (depth == levels.Length)
                         Array.Resize(ref levels, depth * 2);
                     atName = before[i] == (byte)'{';
-                    levels[depth++] = atName ? InObject : 0;
+                    levels[depth] = atName ? InObject : depth == 0 ? first : 0;
+                    depth++;
                     break;
                 case (byte)',':
                     ref int level = ref levels[depth - 1];

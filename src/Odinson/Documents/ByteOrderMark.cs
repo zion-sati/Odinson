@@ -9,6 +9,8 @@ internal static class ByteOrderMark
 
     public static int LengthIn(ReadOnlySpan<byte> json) => json.StartsWith(Bytes) ? Length : 0;
 
+    public static ReadOnlySpan<byte> Skip(ReadOnlySpan<byte> json) => json[LengthIn(json)..];
+
     // Whether more bytes are needed to tell.
     public static bool MayStart(ReadOnlySpan<byte> json) => json.Length < Length && Bytes.StartsWith(json);
 }

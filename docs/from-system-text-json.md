@@ -67,10 +67,10 @@ True
 | `AllowTrailingCommas`, `ReadCommentHandling` | Not there. [Clean the text first](#comments-and-indented-json), such as that of a settings file |
 | `WriteIndented` | Not there. [Indent the finished JSON](#comments-and-indented-json) where a person reads it |
 | `Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping` | [`[Json(UseRelaxedEscaping = true)]`](usage.md#text-that-isnt-english) on each type that it is for. The output is the same. Other encoders aren't there |
-| `PropertyNameCaseInsensitive` | Not there. Stay with System.Text.Json where you need it |
+| `PropertyNameCaseInsensitive` | [`[Json(PropertyNameCaseInsensitive = true)]`](usage.md#names-in-any-case) on each type that it is for. It finds the same names |
 | `ReferenceHandler.IgnoreCycles` | `[Json(ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles)]` on [the types that can be part of a cycle](usage.md#objects-that-contain-themselves) |
 | `ReferenceHandler.Preserve` | Not there, and an error when you build. Stay with System.Text.Json for documents with `$id` and `$ref` |
-| `JsonSerializerDefaults.Web`, which ASP.NET Core uses | `CamelCase` naming, and [`[JsonNumberHandling]`](usage.md#numbers-in-strings) to read a number in a string. Names are still compared exactly |
+| `JsonSerializerDefaults.Web`, which ASP.NET Core uses | `CamelCase` naming, [`PropertyNameCaseInsensitive`](usage.md#names-in-any-case), and [`[JsonNumberHandling]`](usage.md#numbers-in-strings) to read a number in a string |
 
 ## What is different
 
@@ -84,9 +84,9 @@ True
   System.Text.Json.
 - **A collection of your own**, such as a class that derives from `List<int>`, can't have
   `[Json]`. Make the member a `List<int>`, or give it a converter.
-- **A single huge object needs more memory.** `FromJsonAsync` has the whole document in memory
-  before it reads. System.Text.Json reads it in pieces. For many values, both read one at a
-  time: use [an array or JSON lines](usage.md#long-arrays-and-json-lines).
+- **A document of up to 1 MB is in memory as a whole** when `FromJsonAsync` reads it or
+  `WriteJsonAsync` writes it. System.Text.Json begins with 16 KB. Above that, both work in pieces,
+  but Odinson only with collections, and [some documents](usage.md#async) are held as a whole.
 - **An object that contains itself** is a `JsonException` in both libraries, after 64 levels.
   With a `JsonSerializerContext`, System.Text.Json can throw an `InvalidOperationException`
   instead. With `IgnoreCycles` both write the same nulls, and Odinson also finds a cycle that
@@ -189,6 +189,10 @@ Circle { Radius = 2 }
 The JSON differs: an `object` member has no `$type`. It is what System.Text.Json writes with
 the same attributes. `[JsonDerivedType(typeof(Circle))]`, without a name, leaves `$type` out,
 but then nothing can tell which type to read. See [Derived types](usage.md#derived-types).
+
+With C# 15 and .NET 11, a `closed` class needs no list:
+`[JsonPolymorphic(InferClosedTypePolymorphism = true)]` works as in System.Text.Json. See
+[Closed classes](usage.md#closed-classes).
 
 ### The type depends on another member: read it in two steps
 

@@ -2,18 +2,32 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace Odinson.Writing;
 
-// Copies the characters that a string may hold as they are, sixteen at a time where there are as many.
+// Copies the characters that a string may hold as they are, sixteen or thirty-two at a time where there are as many.
 internal static class SafeText
 {
+    // Each half of a byte names the groups it can be in, and an unsafe byte is in one that both name: the control characters and
+    // all from 128 on, " & ' +, < >, \, ` and 127.
+    private const byte Row = 1, Row2 = 2, Row3 = 4, Row5 = 8, Row6 = 16, Row7 = 32;
+
+    private static Vector128<byte> LowGroups => Vector128.Create(
+        Row | Row6, Row, Row | Row2, Row, Row, Row, Row | Row2, Row | Row2,
+        Row, Row, Row, Row | Row2, Row | Row3 | Row5, Row, Row | Row3, Row | Row7);
+
+    private static Vector128<byte> HighGroups =>
+        Vector128.Create(Row, Row, Row2, Row3, 0, Row5, Row6, Row7, Row, Row, Row, Row, Row, Row, Row, Row);
+
     // Up to the first character that needs an escape or no longer fits. The result is their number.
     public static int Copy(ReadOnlySpan<char> text, Span<byte> destination)
     {
         int length = Math.Min(text.Length, destination.Length);
         ref ushort source = ref Unsafe.As<char, ushort>(ref MemoryMarshal.GetReference(text));
         ref byte target = ref MemoryMarshal.GetReference(destination);
+        if (Avx2.IsSupported && length >= Vector256<byte>.Count)
+            return CopyLonger(ref source, ref target, length);
         if (length >= Vector128<byte>.Count)
             return CopyLong(ref source, ref target, length);
         if (length >= Vector128<ushort>.Count)
@@ -82,6 +96,41 @@ internal static class SafeText
         }
     }
 
+    // The same with 32.
+    private static int CopyLonger(ref ushort source, ref byte target, int length)
+    {
+        int last = length - Vector256<byte>.Count;
+        int i = 0;
+        while (true)
+        {
+            Vector256<byte> bytes = Narrow(
+                Vector256.LoadUnsafe(ref source, (nuint)i), Vector256.LoadUnsafe(ref source, (nuint)(i + Vector256<ushort>.Count)));
+            bytes.StoreUnsafe(ref target, (nuint)i);
+            Vector256<byte> found = FindUnsafe(bytes);
+            if (found != Vector256<byte>.Zero)
+                return i + BitOperations.TrailingZeroCount(~Vector256.Equals(found, Vector256<byte>.Zero).ExtractMostSignificantBits());
+            if (i == last)
+                return length;
+            i = Math.Min(i + Vector256<byte>.Count, last);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<byte> Narrow(Vector256<ushort> first, Vector256<ushort> second)
+    {
+        Vector256<ushort> most = Vector256.Create((ushort)byte.MaxValue);
+        Vector256<byte> halves = Avx2.PackUnsignedSaturate(Vector256.Min(first, most).AsInt16(), Vector256.Min(second, most).AsInt16());
+        return Avx2.Permute4x64(halves.AsUInt64(), 0b11_01_10_00).AsByte();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<byte> FindUnsafe(Vector256<byte> characters)
+    {
+        Vector256<byte> half = Vector256.Create((byte)15);
+        return Avx2.Shuffle(Vector256.Create(LowGroups, LowGroups), characters & half) &
+            Avx2.Shuffle(Vector256.Create(HighGroups, HighGroups), (characters.AsUInt16() >> 4).AsByte() & half);
+    }
+
     // A character over 255 becomes 255.
     private static Vector128<byte> Narrow(Vector128<ushort> first, Vector128<ushort> second)
     {
@@ -90,18 +139,13 @@ internal static class SafeText
     }
 
     // CharacterEscaper.IsSafe for sixteen characters: not zero for each that is not. A character over 255 has become 255, which
-    // is not safe either. Each half of a byte names the groups it can be in, and an unsafe byte is in one that both name:
-    // the control characters and all from 128 on, " & ' +, < >, \, ` and 127.
+    // is not safe either.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<byte> FindUnsafe(Vector128<byte> characters)
     {
-        const byte Row = 1, Row2 = 2, Row3 = 4, Row5 = 8, Row6 = 16, Row7 = 32;
-        Vector128<byte> low = Vector128.Create(
-            Row | Row6, Row, Row | Row2, Row, Row, Row, Row | Row2, Row | Row2,
-            Row, Row, Row, Row | Row2, Row | Row3 | Row5, Row, Row | Row3, Row | Row7);
-        Vector128<byte> high = Vector128.Create(Row, Row, Row2, Row3, 0, Row5, Row6, Row7, Row, Row, Row, Row, Row, Row, Row, Row);
         Vector128<byte> half = Vector128.Create((byte)15);
-        return Vector128.ShuffleNative(low, characters & half) & Vector128.ShuffleNative(high, (characters.AsUInt16() >> 4).AsByte() & half);
+        return Vector128.ShuffleNative(LowGroups, characters & half) &
+            Vector128.ShuffleNative(HighGroups, (characters.AsUInt16() >> 4).AsByte() & half);
     }
 
     // Apart, because it takes many instructions on some processors and is rarely needed.

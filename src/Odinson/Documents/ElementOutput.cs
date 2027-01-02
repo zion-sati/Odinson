@@ -27,7 +27,7 @@ internal sealed class ElementOutput(Stream stream, ElementFraming framing)
                 isFirst = false;
                 Write(value.Current);
                 buffer.Write(framing.Terminator);
-                if (buffer.Written.Length >= SendSize)
+                if (buffer.Length >= SendSize)
                     await SendAsync(cancellationToken).ConfigureAwait(false);
             }
         }
@@ -72,7 +72,7 @@ internal sealed class ElementOutput(Stream stream, ElementFraming framing)
 
     private async ValueTask SendAsync(CancellationToken cancellationToken)
     {
-        if (_buffer.Written.Length == 0)
+        if (_buffer.Length == 0)
             return;
         await stream.WriteAsync(_buffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
         _buffer.Reset();

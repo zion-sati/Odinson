@@ -57,6 +57,29 @@ public class RelaxedStringTests
         }
     }
 
+    // Each way of writing starts and ends at every place, as the characters that go together are 16 or 32.
+    [Theory]
+    [InlineData('a', '\u6F22')]
+    [InlineData('\u6F22', 'a')]
+    [InlineData('\u6F22', '\u3042')]
+    [InlineData('a', 'b')]
+    public void ACharacterIsWrittenAsTheReferenceWritesItAtEveryPlace(char before, char after)
+    {
+        foreach (string piece in (string[])["\u001F", " ", "\"", "\\", "~", "\u007F", "\u0080", "\u00FF", "\u0120", "\u8020", "\uFF61", "\uFFFF", "\u3000", "\ud83d", "\ud83d\ude00", "\n", "a", "\u6F22"])
+        {
+            for (int length = 0; length <= 70; length++)
+            {
+                for (int place = 0; place <= length; place++)
+                {
+                    string text = $"{new string(before, place)}{piece}{new string(after, length - place)}";
+                    byte[] expected = JsonSerializer.SerializeToUtf8Bytes(text, s_relaxed);
+                    Assert.Equal(expected, Into(expected.Length, text));
+                    Assert.Equal(expected, Into(expected.Length + 160, text));
+                }
+            }
+        }
+    }
+
     // A long text asks for room several times. A surrogate pair may stand where one part ends.
     [Fact]
     public void ALongTextIsWrittenAsTheReferenceWritesIt()

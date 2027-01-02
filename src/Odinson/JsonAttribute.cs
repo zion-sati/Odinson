@@ -23,6 +23,10 @@ public sealed class JsonAttribute : Attribute
     /// <summary>How member names become JSON names. JsonPropertyName overrides it.</summary>
     public JsonKnownNamingPolicy PropertyNamingPolicy { get; set; }
 
+    /// <summary>Whether names are found whatever their case, so that "ID" and "id" are both read into Id. Two members whose names
+    /// differ only in case are an error then. Writing is not changed.</summary>
+    public bool PropertyNameCaseInsensitive { get; set; }
+
     /// <summary>When a member is left out in writing. JsonIgnore overrides it, on a member and on the type. A value in a list or
     /// dictionary is always written.</summary>
     public JsonIgnoreCondition DefaultIgnoreCondition { get; set; }

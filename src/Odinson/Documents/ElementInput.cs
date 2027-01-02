@@ -8,7 +8,6 @@ namespace Odinson.Documents;
 internal sealed class ElementInput(Stream stream) : IDisposable
 {
     private const int InitialSize = 16 * 1024;
-    private const byte LineFeed = (byte)'\n';
 
     private InputBuffer _buffer = new(InitialSize);
     private bool _isAtEnd;
@@ -108,18 +107,7 @@ internal sealed class ElementInput(Stream stream) : IDisposable
 
     private void Use(int count)
     {
-        ReadOnlySpan<byte> used = _buffer.Unread[..count];
-        int last = used.LastIndexOf(LineFeed);
-        if (last >= 0)
-        {
-            _line += used.Count(LineFeed);
-            _column = count - last - 1;
-        }
-        else
-        {
-            _column += count;
-        }
-
+        TextPlace.Pass(_buffer.Unread[..count], ref _line, ref _column);
         _buffer.Use(count);
     }
 

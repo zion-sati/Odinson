@@ -25,8 +25,6 @@ internal static class ValueWalker
     // member.
     public static bool CanFindNames => AdvSimd.IsSupported;
 
-    private const ulong OddBits = 0xAAAAAAAAAAAAAAAA;
-
     // start is where the object or array begins. The result is the index after its end, or NotFound.
     public static int FindEnd(ReadOnlySpan<byte> json, int start, int maxLevels) => Walk(json, start, 0, maxLevels, 0, out _);
 
@@ -56,12 +54,12 @@ internal static class ValueWalker
         ulong objects = (ulong)levels;
         for (int place = 0; place < length; place += ByteBlock.Length)
         {
-            ByteBlock block = length - place >= ByteBlock.Length ? ByteBlock.Read(ref Unsafe.Add(ref first, place)) : ReadLast(json[(start + place)..]);
-            ulong escaped = FindEscaped(block.Backslashes, ref isNextEscaped);
+            ByteBlock block = length - place >= ByteBlock.Length ? ByteBlock.Read(ref Unsafe.Add(ref first, place)) : ByteBlock.ReadLast(json[(start + place)..]);
+            ulong escaped = TextMasks.FindEscaped(block.Backslashes, ref isNextEscaped);
             ulong quotes = block.Quotes & ~escaped;
 
             // From each opening quote up to before the closing one.
-            ulong strings = Toggle(quotes) ^ inString;
+            ulong strings = TextMasks.Toggle(quotes) ^ inString;
             inString = (ulong)((long)strings >> 63);
 
             // Nothing but text, which changes nothing.
@@ -185,48 +183,6 @@ internal static class ValueWalker
         ulong sum = carriers + some + isNext;
         isNext = (some | (carriers & ~sum)) >> 63;
         return sum & tokens;
-    }
-
-    // Fewer than 64 bytes, with spaces after them.
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static ByteBlock ReadLast(ReadOnlySpan<byte> rest)
-    {
-        Span<byte> bytes = stackalloc byte[ByteBlock.Length];
-        bytes.Fill((byte)' ');
-        rest.CopyTo(bytes);
-        return ByteBlock.Read(ref MemoryMarshal.GetReference(bytes));
-    }
-
-    // The characters that a backslash stands before. A row of backslashes escapes every second one.
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong FindEscaped(ulong backslashes, ref ulong isNextEscaped)
-    {
-        if (backslashes == 0)
-        {
-            ulong before = isNextEscaped;
-            isNextEscaped = 0;
-            return before;
-        }
-
-        ulong starts = backslashes & ~isNextEscaped;
-        ulong codes = ((starts << 1 | OddBits) - starts) ^ OddBits;
-        ulong escaped = codes ^ (backslashes | isNextEscaped);
-        isNextEscaped = (codes & backslashes) >> 63;
-        return escaped;
-    }
-
-    // Each bit becomes the parity of all bits up to it.
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong Toggle(ulong bits)
-    {
-        if (Pclmulqdq.IsSupported)
-            return Pclmulqdq.CarrylessMultiply(Vector128.CreateScalar(bits), Vector128<ulong>.AllBitsSet, 0).ToScalar();
-        bits ^= bits << 1;
-        bits ^= bits << 2;
-        bits ^= bits << 4;
-        bits ^= bits << 8;
-        bits ^= bits << 16;
-        return bits ^ bits << 32;
     }
 
     private static bool AreEscapes(ReadOnlySpan<byte> json, int place, ulong escaped)

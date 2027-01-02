@@ -7,4 +7,5 @@ internal static class WellKnownNames
     public const string Reader = "Odinson.JsonReader";
     public const string Writer = "Odinson.JsonWriter";
     public const string AttributeNamespace = "System.Text.Json.Serialization";
+    public const string PolymorphicAttribute = AttributeNamespace + ".JsonPolymorphicAttribute";
 }

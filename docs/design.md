@@ -7,7 +7,7 @@ This page says what Odinson does and why. The rule for everything not listed her
 
 | Part | Target | Job |
 | --- | --- | --- |
-| `Odinson` | net10.0 and later | The attribute, `JsonReader`, `JsonWriter`, `JsonAny`, streams |
+| `Odinson` | net10.0 and net11.0 | The attribute, `JsonReader`, `JsonWriter`, `JsonAny`, streams |
 | Generator, in the same package | netstandard2.0 | Writes one reader and one writer for each `[Json]` type and each listed one |
 
 `System.Text.Json` is part of every target. Odinson uses its attributes and its
@@ -87,7 +87,7 @@ the ones it calls.
 | Member missing | The property keeps its value; a constructor parameter gets its default | Same |
 | `required` or `[JsonRequired]` member missing | Error that names the members | Same |
 | Unknown member | Skipped | Same |
-| Names | Compared exactly, upper and lower case differ | Same |
+| Names | Compared exactly, upper and lower case differ. `PropertyNameCaseInsensitive` ignores that | Same |
 | `null` for a value type | Error | Same |
 | `null` for a reference type | `null`, also where the annotation says non-nullable | Same |
 | `null` as the whole document | `null` for a class, an error for a struct | Same |
@@ -107,6 +107,10 @@ constructor parameters and `required` members. An `init` member that isn't in th
 document keeps the default that the type gives it. The constructor is chosen as
 System.Text.Json chooses it.
 
+An array or a list first goes into a buffer of 16 elements on the stack. Most end in it, and
+then get exactly the memory they need. Structs of more than 64 bytes are left out of this,
+because lists can be inside each other.
+
 ## Writing
 
 The output is byte for byte what System.Text.Json writes by default: declared members
@@ -114,6 +118,9 @@ first and then those of the base class, enums as numbers unless an attribute say
 plus `<`, `>`, `&`, `'`, `+` and `` ` `` escaped. NaN and infinity are errors, and so
 is a depth over 64, which is also how a cycle ends unless the type has `IgnoreCycles`. After an error, an
 `IBufferWriter<byte>` or a stream may already hold a part of the document.
+
+A document that becomes an array, such as from `ToJsonUtf8Bytes`, is written into pooled buffers. When one
+is full, another comes after it, so a large document is copied only once, at the end.
 
 ## Attributes
 
@@ -144,20 +151,31 @@ that is one comparison. Then the listed type's own method reads the object from 
 The generator knows the whole list, so there is no table and no lookup by `Type`. A type
 that has no list and is in none has the same code as before.
 
+For a closed class the generator finds the derived types itself. It keeps an index of the
+project's classes that have a base, made from the syntax alone, and looks up those that name the
+closed class. An edit that adds or removes none leaves the index as it is. From there on the
+list is like one from attributes, so the generated code is the same.
+
 Naming is a setting of the type:
 `[Json(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]`. The names are made when you build,
 so it costs nothing at run time. `UseStringEnumConverter = true` is the second one. As the
 option of that name in System.Text.Json, it comes before a converter on the enum and after
 one on the member.
 
-`UseRelaxedEscaping = true` is the third. The strings of such a type go through a method of their
+`PropertyNameCaseInsensitive = true` is the third. Names are then
+compared eight bytes at a time: the two cases of an ASCII letter differ in one bit, which may differ
+where the name has a letter and nowhere else. So the next member is still found where it is expected,
+in one step. Names with other letters are compared as .NET's `OrdinalIgnoreCase` does, as in
+System.Text.Json. A type without the setting has the same code as before.
+
+`UseRelaxedEscaping = true` is the fourth. The strings of such a type go through a method of their
 own, so nothing changes for other types, and a program without one has none of its code. The
 rule is System.Text.Json's `UnsafeRelaxedJsonEscaping`, one bit for each character. Alike pages of
 256 characters are there once, so the table takes 1.8 KB. The text is turned into UTF-8 16
 characters at a time, in any mix of those that take one, two and three bytes. Another table of
 1.4 KB says how to put their bytes together. Names are written with the same rule when you build.
 
-`ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles` is the fourth. The generated code
+`ReferenceHandler = JsonKnownReferenceHandler.IgnoreCycles` is the fifth. The generated code
 then tells the writer which objects and collections are open, and the writer keeps one place
 for each level, so nothing is looked up in a table. A type without the setting has the same
 code as before. The generator walks the types that a type contains: where a cycle is possible,
@@ -215,20 +233,33 @@ A `[Json]` type can't have a converter itself: it has generated code already.
 
 ## Async
 
-Only waiting for bytes is asynchronous. Parsing is not, so each type has **one**
-generated reader.
+Only waiting for bytes is asynchronous. Parsing is not.
 
-- **One value:** `FromJsonAsync` fills a buffer to the end and parses once. If the stream
-  knows its length, the buffer of a large document has exactly that size. The
-  whole document is in memory, where System.Text.Json reads it in pieces. For one huge
-  object, System.Text.Json needs less memory.
+- **One value:** `FromJsonAsync` fills a buffer to the end and parses once, as long as the
+  document is no larger than 1 MB.
+- **A larger one is read in pieces.** What makes an object large are its lists, dictionaries and
+  other collections. A scanner looks for the last comma between two elements of the one that is
+  open. What is before it gets brackets and is read as a small document by the same generated
+  methods, and the rest goes to the front of the buffer. Each byte is scanned once.
+- **All the rest is an outline:** the document's text with an empty collection in the place of each
+  large one. It is read at the end, by the reader of any other document. Where that finds an empty
+  collection, it asks whether a large one belongs there. So a type needs no second reader, only a
+  few lines that say which of its members are collections, and only programs that read from
+  a stream contain them. A long string that is a member goes into the outline as it comes, so it
+  needs as much memory as in one piece. Errors have the same message, path, line and position as in
+  one piece, and the first one counts.
 - **Many values:** `FromJsonArrayAsync` holds one element at a time. A small scanner
   looks only for the element's end. It remembers where it stopped, so each byte is
   scanned once however small the pieces are. Then the element is parsed once. Trying
   to parse a cut-off element again and again would be quadratic for small pieces and
   would run your constructors more than once.
-- **Writing** goes synchronously into a buffer, which is sent at the end. Many values
-  are sent about 16 KB at a time. If the next one isn't there yet, everything written so
+- **Writing** goes synchronously into a buffer, which is sent at the end. If that reaches 1 MB, it
+  is thrown away and the document is written once more, without its collections. Then these follow,
+  some elements at a time, and the next ones only after the last 240 KB are sent. So small
+  documents pay nothing for it, and a large one pays for 1 MB more. What perhaps can't be read from
+  twice, such as an `IEnumerable<T>` that is no collection, first says so, and then the document is
+  written as a whole.
+- Many values are sent about 16 KB at a time. If the next one isn't there yet, everything written so
   far goes out first, so nobody waits for a value that exists.
 - An error in one of many values says where it stands in the whole stream: line, column
   and, in an array, the element's number in the path.
@@ -238,10 +269,9 @@ generated reader.
   on every way out, cancellation included, and cleared before that, because a document
   can hold a password. Nothing blocks on a task.
 
-The few asynchronous methods live in the library, not in generated code. A net11.0
-target can compile them with runtime async; it is added if measurements show a gain.
-The same goes for a second, resumable reader for huge objects: only with a measured
-need, and with its cost in code for each type next to it.
+The few asynchronous methods live in the library, not in generated code. The build for
+net11.0 compiles them with runtime async: the runtime itself suspends and resumes them,
+without a state machine from the compiler. Nothing else differs between the two builds.
 
 ## Size
 

@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using Odinson.Documents;
 using Odinson.Reading;
 
 namespace Odinson;
@@ -17,6 +18,9 @@ public ref partial struct JsonReader
     private const int MaxDepth = 64;
 
     private readonly ReadOnlySpan<byte> _json;
+
+    // Of a large document: what was read before the rest.
+    private readonly LargeValues? _large;
     private ReadOnlySpan<byte> _name;
     private int _position;
     private int _depth;
@@ -25,6 +29,9 @@ public ref partial struct JsonReader
 
     // Whether the walker may look for members. Where it finds a fault, the reader goes on alone, or each step would look again.
     private bool _isWalkable = true;
+
+    // Whether there was white space before. Without it, none is looked for before each name.
+    private bool _hasSpace;
 
     // For an error whose text says more than its kind.
     private JsonFault? _fault;
@@ -44,6 +51,13 @@ public ref partial struct JsonReader
         _json = utf8Json;
         _depth = depth;
         _position = position;
+    }
+
+    internal JsonReader(ReadOnlySpan<byte> utf8Json, int depth, LargeValues? large)
+    {
+        _json = utf8Json;
+        _depth = depth;
+        _large = large;
     }
 
     internal readonly JsonError Error => _error;
@@ -78,14 +92,71 @@ public ref partial struct JsonReader
     public bool TryReadName(ReadOnlySpan<byte> name)
     {
         if (!_json[_position..].StartsWith(name))
-            return false;
+            return _hasSpace && TryReadIndentedName(name);
         _position += name.Length;
         return true;
+    }
+
+    // The same with white space after the comma.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryReadIndentedName(ReadOnlySpan<byte> name)
+    {
+        if (!TryFindIndentedName(name, out int position) || !_json[position..].StartsWith(name[1..]))
+            return false;
+        PassName(position + name.Length - 1);
+        return true;
+    }
+
+    /// <summary>The same as <see cref="TryReadName"/>, whatever the case of the letters. The bytes are ASCII.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool TryReadNameInAnyCase(ReadOnlySpan<byte> name)
+    {
+        // Mostly it has the same case, which is quicker to see.
+        ReadOnlySpan<byte> rest = _json[_position..];
+        if (!rest.StartsWith(name) && !AnyCase.StartsWith(rest, name))
+            return _hasSpace && TryReadIndentedNameInAnyCase(name);
+        _position += name.Length;
+        return true;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryReadIndentedNameInAnyCase(ReadOnlySpan<byte> name)
+    {
+        if (!TryFindIndentedName(name, out int position) || !AnyCase.StartsWith(_json[position..], name[1..]))
+            return false;
+        PassName(position + name.Length - 1);
+        return true;
+    }
+
+    // Where the name after a comma and white space begins.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private readonly bool TryFindIndentedName(ReadOnlySpan<byte> name, out int position)
+    {
+        ReadOnlySpan<byte> json = _json;
+        position = _position;
+        if (name[0] != ',' || json.Length - position < 2 || json[position] != ',' || json[position + 1] > ' ')
+            return false;
+        position++;
+        WhiteSpace.Skip(json, ref position);
+        return true;
+    }
+
+    // The one space after the colon goes along.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void PassName(int end)
+    {
+        ReadOnlySpan<byte> json = _json;
+        _position = end < json.Length && json[end] == ' ' ? end + 1 : end;
     }
 
     /// <summary>Reads the start of an array. False if it has no elements.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public bool StartArray() => Open((byte)'[', (byte)']');
+
+    /// <summary>After the start of a collection: the large one of which this is a piece, or that stands here and was read before. Otherwise null.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public readonly T? GetLarge<T>()
+        where T : class => _large?.CollectionAt(_position) as T;
 
     /// <summary>Goes to the next element of an array. False at its end.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
@@ -534,8 +605,10 @@ public ref partial struct JsonReader
     /// <summary>Throws the first error if there was one.</summary>
     internal readonly void ThrowIfFailed()
     {
-        if (Failed)
-            JsonErrors.Throw(_json, _error, _errorPosition, _fault);
+        if (!Failed)
+            return;
+        _large?.Throw(_error, _errorPosition, _fault);
+        JsonErrors.Throw(_json, _error, _errorPosition, _fault);
     }
 
     // The bytes that a string stands for, not checked to be UTF-8. For the types that are written as strings.
@@ -584,6 +657,19 @@ public ref partial struct JsonReader
     // A name was not UTF-8. Its value comes next.
     internal void FailName() => Fail(JsonError.InvalidText);
 
+    internal bool IsAt(byte next) => Peek() == next;
+
+    // The reader says of a name that is wrong that it is where the white space before it begins. After an opening brace it has
+    // already passed that, but a piece of an object has its brace in the place of a comma.
+    internal void MoveErrorInFirstName(int nameStart)
+    {
+        if (_error is JsonError.InvalidText or JsonError.InvalidValue && _errorPosition == nameStart)
+            _errorPosition = 1;
+    }
+
+    // Whether no further object or array can be opened.
+    internal readonly bool IsDeepest => _depth == MaxDepth;
+
     internal bool IsAtString() => Peek() == '"';
 
     // The string just read is not one of its type's.
@@ -599,7 +685,11 @@ public ref partial struct JsonReader
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private int PeekPastSpace() => WhiteSpace.Skip(_json, ref _position);
+    private int PeekPastSpace()
+    {
+        _hasSpace = true;
+        return WhiteSpace.Skip(_json, ref _position);
+    }
 
     // Apart, because each generated type and each list would hold a copy of it otherwise.
     [MethodImpl(MethodImplOptions.NoInlining)]

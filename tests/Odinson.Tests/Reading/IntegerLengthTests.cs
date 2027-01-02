@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Odinson.Tests.Reading;
 
-// Eight digits are read at once while eight characters are left, and one by one at the document's end.
+// Sixteen or eight digits are read at once while as many characters are left, and one by one at the document's end.
 public sealed class IntegerLengthTests
 {
     [Fact]
@@ -13,7 +13,7 @@ public sealed class IntegerLengthTests
         {
             foreach (string digits in (string[])[new('1', length), new('9', length), "12345678901234567890123456"[..length], "1" + new string('0', length - 1), new('0', length), "18446744073709551615"[..Math.Min(length, 20)], "18446744073709551616"[..Math.Min(length, 20)]])
             {
-                for (int spaces = 0; spaces <= 17; spaces++)
+                for (int spaces = 0; spaces <= 34; spaces++)
                 {
                     bool isRight = ulong.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out ulong expected) && (digits.Length == 1 || digits[0] != '0');
                     Assert.Equal(isRight, LongNumber.TryFromJson(Encoding.UTF8.GetBytes($"{{\"Value\":{digits}}}{new string(' ', spaces)}"), out LongNumber? read));

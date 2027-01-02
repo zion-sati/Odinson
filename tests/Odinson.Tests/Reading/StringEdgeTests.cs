@@ -8,7 +8,7 @@ namespace Odinson.Tests.Reading;
 [Json]
 public partial record Note(string? Text);
 
-// The scanner takes 16 bytes on x86, then 8, then one at a time. Whatever it looks for stands at every place of every length here.
+// The scanner takes 32 or 16 bytes on x86, then 8, then one at a time. Whatever it looks for stands at every place of every length here.
 public class StringEdgeTests
 {
     private const int Longest = 80;

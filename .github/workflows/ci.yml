@@ -35,7 +35,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # The package and the tests are built for .NET 10 whichever SDK builds them.
+      # SDK 10 builds the library and the tests for .NET 10 only, SDK 11 for both.
       - name: Install .NET
         id: dotnet
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
@@ -58,9 +58,15 @@ jobs:
       - name: Test
         run: dotnet test tests/Odinson.Tests -c Release --no-build
 
-      - name: Test on .NET 11
+      # What an app for .NET 10 gets when it runs on .NET 11.
+      - name: Test the build for .NET 10 on .NET 11
         if: matrix.sdk == '11.0'
-        run: DOTNET_ROLL_FORWARD=LatestMajor dotnet test tests/Odinson.Tests -c Release --no-build
+        run: DOTNET_ROLL_FORWARD=LatestMajor dotnet test tests/Odinson.Tests -c Release -f net10.0 --no-build
+
+      # C# 15 and .NET 11, which SDK 10 doesn't have.
+      - name: Test closed classes
+        if: matrix.sdk == '11.0'
+        run: dotnet test tests/Odinson.ClosedTypeTests -c Release
 
       # The code for older x64 processors, fully optimized from the start, and the code without vector instructions.
       - name: Test as on older processors
@@ -77,9 +83,14 @@ jobs:
           dotnet build benchmarks/Odinson.NativeBenchmarks -c Release
 
       - name: Use the package in an app
+        env:
+          SDK: ${{ matrix.sdk }}
         run: |
           dotnet pack src/Odinson -c Release -o artifacts -p:Version=0.0.0-ci
-          dotnet run --project tests/PackageConsumer -p:OdinsonVersion=0.0.0-ci
+          dotnet run --project tests/PackageConsumer -f net10.0 -p:OdinsonVersion=0.0.0-ci
+          if [[ "$SDK" == 11.0 ]]; then
+            dotnet run --project tests/PackageConsumer -f net11.0 -p:OdinsonVersion=0.0.0-ci
+          fi
 
       - name: Run the samples with the package
         if: runner.os == 'Linux'

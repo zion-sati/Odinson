@@ -27,6 +27,14 @@ internal static class SymbolNames
                     : part.ToString()));
     }
 
+    // The full name in the assembly, such as Shop.Outer+Inner`1.
+    public static string InMetadata(INamespaceOrTypeSymbol symbol) => symbol switch
+    {
+        { ContainingType: { } outer } => $"{InMetadata(outer)}+{symbol.MetadataName}",
+        { ContainingNamespace: { IsGlobalNamespace: false } space } => $"{InMetadata(space)}.{symbol.MetadataName}",
+        _ => symbol.MetadataName,
+    };
+
     public static string Escape(string name) =>
         SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None ? $"@{name}" : name;
 }

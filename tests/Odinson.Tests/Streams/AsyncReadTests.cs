@@ -1,6 +1,7 @@
 using System.IO.Pipelines;
 using System.Text;
 using System.Text.Json;
+using Odinson.Tests.Generation;
 
 namespace Odinson.Tests.Streams;
 
@@ -59,9 +60,10 @@ public sealed class AsyncReadTests
     [Fact]
     public void ABufferHasTheSizeOfALargeDocument()
     {
-        byte[] bytes = new Row(1, new string('x', 3_000_000)).ToJsonUtf8Bytes();
+        // A type that can't be read in pieces.
+        byte[] bytes = new Line(new string('x', 3_000_000), 1).ToJsonUtf8Bytes();
         var stream = new AnnouncingStream(bytes, bytes.Length);
-        Assert.NotNull(Row.FromJson(stream));
+        Assert.NotNull(Line.FromJson(stream));
 
         // All that is left after the first 4 KB, and room to find the end.
         Assert.Equal(bytes.Length - 4096 + 1, stream.LargestRequest);

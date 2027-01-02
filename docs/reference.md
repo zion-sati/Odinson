@@ -9,6 +9,7 @@
 | `[Json]` | On a `partial` class, record, struct or record struct: adds the methods below |
 | `[assembly: Json(typeof(Page<Order>))]` | Adds them to a type that can't have `[Json]`. See [Generic types and types of other libraries](usage.md#generic-types-and-types-of-other-libraries). It takes the same settings |
 | `[Json(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]` | Changes the names of all members. Also `SnakeCaseLower`, `SnakeCaseUpper`, `KebabCaseLower`, `KebabCaseUpper` |
+| `[Json(PropertyNameCaseInsensitive = true)]` | Finds names whatever their case, as the option of System.Text.Json does. See [Names in any case](usage.md#names-in-any-case) |
 | `[Json(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]` | Leaves out null members of this type. Also `WhenWritingDefault`. See [For all members of a type](usage.md#for-all-members-of-a-type) |
 | `[Json(UseStringEnumConverter = true)]` | Writes the enums in its members by name. See [Enums by name](usage.md#enums-by-name) |
 | `[Json(UseRelaxedEscaping = true)]` | Writes the letters of all languages as they are, not as `\u` codes. Not for HTML. See [Text that isn't English](usage.md#text-that-isnt-english) |
@@ -50,13 +51,13 @@ is an error.
 | `Order? FromJson(ReadOnlyMemory<byte> utf8Json)` | The same |
 | `Order? FromJson(in ReadOnlySequence<byte> utf8Json)` | UTF-8 bytes in several pieces |
 | `Order? FromJson(string json)` | Text |
-| `Order? FromJson(Stream utf8Json)` | A stream, to its end |
+| `Order? FromJson(Stream utf8Json)` | A stream, to its end, a document of more than 1 MB in pieces |
 | `bool TryFromJson(ReadOnlySpan<byte> utf8Json, out Order? value)` | UTF-8 bytes. `false` if the JSON is wrong, in place of an exception |
 | `bool TryFromJson(ReadOnlySpan<byte> utf8Json, out Order? value, out JsonError error, out int bytePosition)` | The same, and says [what is wrong](#jsonerror) and where |
 | `bool TryFromJson(string json, out Order? value)` | Text. `false` if the JSON is wrong |
 | `bool TryFromJson(string json, out Order? value, out JsonError error, out int position)` | The same. The position is an index into the text |
 | `Order?[]? FromJsonArray(ReadOnlySpan<byte> utf8Json)` | An array of values |
-| `ValueTask<Order?> FromJsonAsync(Stream utf8Json, CancellationToken cancellationToken = default)` | A stream, to its end |
+| `ValueTask<Order?> FromJsonAsync(Stream utf8Json, CancellationToken cancellationToken = default)` | A stream, to its end, a document of more than 1 MB in pieces |
 | `ValueTask<Order?> FromJsonAsync(PipeReader utf8Json, CancellationToken cancellationToken = default)` | A pipe, to its end |
 | `IAsyncEnumerable<Order?> FromJsonArrayAsync(Stream utf8Json, CancellationToken cancellationToken = default)` | An array, one element at a time |
 | `IAsyncEnumerable<Order?> FromJsonLinesAsync(Stream utf8Json, CancellationToken cancellationToken = default)` | JSON lines, one value at a time |
@@ -101,7 +102,7 @@ versions may add values, so give a `switch` a default case.
 | `void WriteJson(IBufferWriter<byte> output)` | A buffer that grows, such as `ArrayBufferWriter<byte>` or a `PipeWriter` |
 | `void WriteJson(Stream output)` | A stream, a large document in parts of about 16 KB |
 | `bool TryWriteJson(Span<byte> destination, out int bytesWritten)` | Your own memory. `false` if it is too small |
-| `ValueTask WriteJsonAsync(Stream output, CancellationToken cancellationToken = default)` | A stream |
+| `ValueTask WriteJsonAsync(Stream output, CancellationToken cancellationToken = default)` | A stream, a document of more than 1 MB in parts of about 240 KB |
 | `ValueTask WriteJsonAsync(PipeWriter output, CancellationToken cancellationToken = default)` | A pipe, and flushes it |
 | `static ValueTask WriteJsonArrayAsync(Stream output, IAsyncEnumerable<Order?> values, CancellationToken cancellationToken = default)` | A stream, as an array, while the values come |
 | `static ValueTask WriteJsonLinesAsync(Stream output, IAsyncEnumerable<Order?> values, CancellationToken cancellationToken = default)` | A stream, one value on each line, while the values come |
@@ -176,7 +177,7 @@ The other public methods of both types are for the generated code.
 | ODIN004 | An attribute isn't supported yet | Remove it. The message names it |
 | ODIN005 | There are several constructors, or none that is public | Mark one with `[JsonConstructor]`, or add one without parameters |
 | ODIN006 | A constructor parameter has no member with its name and type | Rename the parameter or the property, or give both the same type |
-| ODIN007 | Two members have the same name in JSON | Change one with `[JsonPropertyName]`, or leave it out with `[JsonIgnore]` |
+| ODIN007 | Two members have the same name in JSON, or names that differ only in case where [that is ignored](usage.md#names-in-any-case) | Change one with `[JsonPropertyName]`, or leave it out with `[JsonIgnore]` |
 | ODIN008 | A member with `[JsonInclude]` is private in a base class | Make it at least `protected` |
 | ODIN009 | Information, not an error: a collection without a setter is written, but not read | Add a setter or `init`. If it is meant to be so, `[JsonIgnore(Condition = JsonIgnoreCondition.WhenReading)]` ends the message |
 | ODIN010 | The project's C# is older than 13 | Set `<LangVersion>` to 13 or later, or remove it: .NET 10 projects have C# 14 |
@@ -184,7 +185,7 @@ The other public methods of both types are for the generated code.
 | ODIN012 | The converter can't be used. The message says why | Give it [the two static methods](#in-a-converter), with exactly the type of the member |
 | ODIN013 | `[JsonNumberHandling]` is on a member that has no numbers | Remove it. On a type it is for all numbers in it |
 | ODIN014 | `[JsonExtensionData]` is on a member that can't be used for it. The message says why | Make it a `Dictionary<string, JsonAny>` with a getter and a setter |
-| ODIN015 | The list of derived types can't be used. The message says why | Each type in it derives from the class with the list, has `[Json]`, isn't abstract and has a name of its own |
+| ODIN015 | The list of derived types can't be used. The message says why | Each type in it derives from the class with the list, has `[Json]`, isn't abstract and has a name of its own. With `InferClosedTypePolymorphism` the class is `closed` |
 | ODIN016 | A type and one that it contains don't agree on `ReferenceHandler`, and a cycle is possible | Set `IgnoreCycles` on both, or on neither |
 | ODIN017 | The `ReferenceHandler` isn't supported | Use `IgnoreCycles`, or System.Text.Json for `Preserve` |
 | ODIN018 | `[Json]` is twice on a type, names another type there, or names none on an assembly | `[Json]` marks the type it is on. `[assembly: Json(typeof(Page<Order>))]` lists one |
@@ -193,3 +194,4 @@ The other public methods of both types are for the generated code.
 | ODIN021 | A condition of `Always` for all members of a type | Use another condition, or remove `[Json]` from the type |
 | ODIN022 | A warning: `WhenWriting` or `WhenReading` is the `DefaultIgnoreCondition`, where System.Text.Json gives it no effect | From .NET 11 on, put `[JsonIgnore(Condition = ...)]` on the type. Before, on the members |
 | ODIN023 | The name in `[JsonPropertyName]` has half of a surrogate pair, such as `"a\ud800"`, which JSON in UTF-8 can't hold | Write the whole pair, or another name |
+| ODIN024 | A warning: `InferClosedTypePolymorphism` is on a class with `[JsonDerivedType]`, where it has no effect, as in System.Text.Json | Remove the one that you don't need |

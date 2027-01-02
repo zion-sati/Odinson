@@ -7,6 +7,9 @@ public sealed record CodeBlock(string Page, int Line, string Code, string? Outpu
     private const string FileMark = "<!-- samples/";
     private const string GeneratedMark = "<!-- generated -->";
 
+    // Which are in C# 15.
+    public bool NeedsClosedClasses => Code.Contains("closed partial", StringComparison.Ordinal);
+
     public static IEnumerable<CodeBlock> In(string path)
     {
         string[] lines = System.IO.File.ReadAllLines(path);

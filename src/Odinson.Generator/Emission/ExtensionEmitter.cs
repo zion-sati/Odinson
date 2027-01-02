@@ -25,7 +25,8 @@ internal sealed class ExtensionEmitter(CodeWriter code, TypeModel type)
     // The caller closes the class.
     public void EmitStart(ValueReadEmitter reads, ValueWriteEmitter writes, ValueMethods methods, Spelling spelling)
     {
-        var read = new ReadMethodEmitter(code, reads, spelling, type);
+        const string Start = "internal static global::Odinson.Documents.JsonPieces StartJsonPieces()";
+        var starts = new PieceStarts(methods);
         code.Line($"/// <summary>The JSON methods of a type that [assembly: Json(typeof(...))] lists.</summary>");
         code.Line("[global::Microsoft.CodeAnalysis.Embedded]");
         code.Open($"internal static class {type.Extensions}");
@@ -42,11 +43,19 @@ internal sealed class ExtensionEmitter(CodeWriter code, TypeModel type)
         if (type.Collection is { } elements)
         {
             code.Line($"internal static {_present} ReadJsonValue(ref global::Odinson.JsonReader reader) => Read{methods.NameOf(elements)}(ref reader);");
+            code.Line();
+            code.Line($"{Start} => {starts.Start(elements)};");
         }
         else
         {
+            var read = new ReadMethodEmitter(code, reads, spelling, type);
             read.Emit();
             read.EmitInitSetters();
+            if (!new PiecesEmitter(code, starts, new NameCalls(spelling, type), type).TryEmit(Start))
+            {
+                code.Line();
+                code.Line($"{Start} => null;");
+            }
         }
 
         code.Line();
@@ -76,6 +85,8 @@ internal sealed class ExtensionEmitter(CodeWriter code, TypeModel type)
         code.Line($"public static Holder Hold({_nullable} value) => new(value);");
         code.Line();
         code.Line($"public static Holder ReadJson(ref global::Odinson.JsonReader reader) => new({(type.IsValueType ? read : $"reader.TryReadNull() ? null : {read}")});");
+        code.Line();
+        code.Line($"static global::Odinson.Documents.JsonPieces global::Odinson.IJson<Holder>.StartPieces() => StartJsonPieces();");
         code.Line();
         code.Open("public void WriteJson(ref global::Odinson.JsonWriter writer)");
         string write = $"global::{type.Extensions}.WriteJson(value, ref writer);";

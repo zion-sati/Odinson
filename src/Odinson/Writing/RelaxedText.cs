@@ -8,15 +8,18 @@ using System.Runtime.Intrinsics.X86;
 namespace Odinson.Writing;
 
 // Writes the characters that RelaxedEscaper leaves as they are in UTF-8, and the escapes of two characters. They go 16 at a time
-// in any mix, so that it makes no difference how often a text goes from one kind to another. There are three ways: for ASCII
-// only, for ASCII and the letters of East Asia, which needs fewer steps, and for all others. What none of them knows goes one at
-// a time.
+// in any mix, so that it makes no difference how often a text goes from one kind to another. There are four ways: for
+// ASCII only, for the letters of East Asia only, for both of them, which needs fewer steps, and for all others. What none
+// of them knows goes one at a time.
 internal static class RelaxedText
 {
     // How many characters go at a time.
     public const int Count = 16;
 
     private const int Spare = 32;
+
+    // Whether characters that all take three bytes get a way of their own. Where this is false, the size counts more.
+    private static bool HasWideStep => Avx2.IsSupported || AdvSimd.Arm64.IsSupported;
 
     // For four characters, of which each has four bytes: which of these it takes. The place in the table is a number with the base 3:
     // how many bytes each takes after its first one, the first character as the lowest digit.
@@ -141,6 +144,13 @@ internal static class RelaxedText
             }
 
             Vector128<byte> eastAsian = ArePlainEastAsian(low, high);
+            if (HasWideStep && CountFirst(eastAsian) == Count)
+            {
+                target = ref WriteEastAsian(low, high, ref target);
+                read += Count;
+                continue;
+            }
+
             if (CountFirst(ascii | eastAsian) == Count)
             {
                 target = ref WriteEastAsian(low, high, eastAsian, ref target);
@@ -275,6 +285,39 @@ internal static class RelaxedText
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<byte> AreIn(Vector128<byte> values, byte first, byte last) =>
         Vector128.LessThanOrEqual(values - Vector128.Create(first), Vector128.Create((byte)(last - first)));
+
+    // Writes 16 characters which all take three bytes, four of them in each store of 16 bytes.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ref byte WriteEastAsian(Vector128<byte> low, Vector128<byte> high, ref byte target)
+    {
+        Vector128<byte> mark = Vector128.Create((byte)0x80), six = Vector128.Create((byte)0x3F);
+        Vector128<byte> packing = Vector128.Create((byte)0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 3, 3, 3, 3);
+        Vector128<byte> first = (high >> 4) | Vector128.Create((byte)0xE0);
+        Vector128<byte> second = Vector128.ConditionalSelect(six, (high << 2) | (low >> 6), mark);
+        Vector128<byte> third = Vector128.ConditionalSelect(six, low, mark);
+        if (Avx2.IsSupported)
+        {
+            // The first two bytes of each character, and the third. Each half of a vector has eight characters.
+            Vector256<short> firstTwoBytes = Avx2.ConvertToVector256Int16(first) | Avx2.ConvertToVector256Int16(second) << 8;
+            Vector256<short> thirds = Avx2.ConvertToVector256Int16(third);
+            Vector256<byte> bothPackings = Vector256.Create(packing, packing);
+            Vector256<byte> even = Avx2.Shuffle(Avx2.UnpackLow(firstTwoBytes, thirds).AsByte(), bothPackings);
+            Vector256<byte> odd = Avx2.Shuffle(Avx2.UnpackHigh(firstTwoBytes, thirds).AsByte(), bothPackings);
+            even.GetLower().StoreUnsafe(ref target);
+            odd.GetLower().StoreUnsafe(ref target, 12);
+            even.GetUpper().StoreUnsafe(ref target, 24);
+            odd.GetUpper().StoreUnsafe(ref target, 36);
+            return ref Unsafe.Add(ref target, 3 * Count);
+        }
+
+        (Vector128<ushort> firstTwo, Vector128<ushort> lastTwo) = (ZipLow(first, second).AsUInt16(), ZipHigh(first, second).AsUInt16());
+        (Vector128<ushort> firstThird, Vector128<ushort> lastThird) = (ZipLow(third, third).AsUInt16(), ZipHigh(third, third).AsUInt16());
+        Vector128.ShuffleNative(ZipLow(firstTwo, firstThird), packing).StoreUnsafe(ref target);
+        Vector128.ShuffleNative(ZipHigh(firstTwo, firstThird), packing).StoreUnsafe(ref target, 12);
+        Vector128.ShuffleNative(ZipLow(lastTwo, lastThird), packing).StoreUnsafe(ref target, 24);
+        Vector128.ShuffleNative(ZipHigh(lastTwo, lastThird), packing).StoreUnsafe(ref target, 36);
+        return ref Unsafe.Add(ref target, 3 * Count);
+    }
 
     // Writes 16 characters which are ASCII or take three bytes. The result is where the next one belongs.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

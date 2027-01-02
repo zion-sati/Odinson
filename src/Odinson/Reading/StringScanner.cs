@@ -59,12 +59,43 @@ internal static class StringScanner
     // The next quote, backslash or control character, or the end. x86 finds the place in a vector with one instruction. ARM64
     // needs several and a slow move to another register, so words are faster there: most strings are short. A tiny document
     // never enters the loop over vectors.
-    private static int FindStop(ReadOnlySpan<byte> json, int position, ref TextTraits traits) =>
-        Sse2.IsSupported && json.Length - position >= Vector128<byte>.Count
-            ? FindStopByVectors(json, position, ref traits)
+    private static int FindStop(ReadOnlySpan<byte> json, int position, ref TextTraits traits)
+    {
+        if (Avx2.IsSupported && json.Length - position >= Vector256<byte>.Count)
+            return FindStopByLongVectors(json, position, ref traits);
+        return Sse2.IsSupported && json.Length - position >= Vector128<byte>.Count
+            ? FindStopByVectors(json, position, isNonAscii: false, ref traits)
             : FindStopByWords(json, position, isNonAscii: false, ref traits);
+    }
 
-    private static int FindStopByVectors(ReadOnlySpan<byte> json, int position, ref TextTraits traits)
+    private static int FindStopByLongVectors(ReadOnlySpan<byte> json, int position, ref TextTraits traits)
+    {
+        ref byte first = ref MemoryMarshal.GetReference(json);
+        Vector256<byte> all = default;
+        do
+        {
+            Vector256<byte> bytes = Vector256.LoadUnsafe(ref first, (nuint)position);
+            uint stops = (Vector256.Equals(bytes, Vector256.Create((byte)'"')) | Vector256.Equals(bytes, Vector256.Create((byte)'\\')) |
+                Vector256.Equals(Vector256.Min(bytes, Vector256.Create((byte)31)), bytes)).ExtractMostSignificantBits();
+            if (stops != 0)
+            {
+                int before = BitOperations.TrailingZeroCount(stops);
+                uint high = all.ExtractMostSignificantBits() | (bytes.ExtractMostSignificantBits() & ((1U << before) - 1));
+                return Finish(position + before, high != 0, ref traits);
+            }
+
+            all |= bytes;
+            position += Vector256<byte>.Count;
+        }
+        while (json.Length - position >= Vector256<byte>.Count);
+
+        bool isNonAscii = all.ExtractMostSignificantBits() != 0;
+        return json.Length - position >= Vector128<byte>.Count
+            ? FindStopByVectors(json, position, isNonAscii, ref traits)
+            : FindStopByWords(json, position, isNonAscii, ref traits);
+    }
+
+    private static int FindStopByVectors(ReadOnlySpan<byte> json, int position, bool isNonAscii, ref TextTraits traits)
     {
         ref byte first = ref MemoryMarshal.GetReference(json);
         Vector128<byte> all = default;
@@ -77,7 +108,7 @@ internal static class StringScanner
             {
                 int before = BitOperations.TrailingZeroCount(stops);
                 uint high = all.ExtractMostSignificantBits() | (bytes.ExtractMostSignificantBits() & ((1U << before) - 1));
-                return Finish(position + before, high != 0, ref traits);
+                return Finish(position + before, isNonAscii || high != 0, ref traits);
             }
 
             all |= bytes;
@@ -85,7 +116,7 @@ internal static class StringScanner
         }
         while (json.Length - position >= Vector128<byte>.Count);
 
-        return FindStopByWords(json, position, all.ExtractMostSignificantBits() != 0, ref traits);
+        return FindStopByWords(json, position, isNonAscii || all.ExtractMostSignificantBits() != 0, ref traits);
     }
 
     // Inlined, because a short string ends within its first word or two.

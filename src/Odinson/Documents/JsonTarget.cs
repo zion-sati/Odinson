@@ -68,10 +68,10 @@ public static class JsonTarget
     {
         using var buffer = new PooledOutput();
         WriteAll(value, buffer);
-        return buffer.Written.ToArray();
+        return buffer.TakeBytes();
     }
 
-    private static void WriteAll<T>(T value, PooledOutput output)
+    internal static void WriteAll<T>(T value, PooledOutput output)
         where T : IJson<T>
     {
         var writer = new JsonWriter(output);
@@ -79,12 +79,29 @@ public static class JsonTarget
         writer.End(output);
     }
 
-    private static async ValueTask WriteAllAsync<T>(T value, Stream output, CancellationToken cancellationToken)
+    // All that needs the type comes before the first wait, as compilers make an asynchronous method again for each type.
+    private static ValueTask WriteAllAsync<T>(T value, Stream stream, CancellationToken cancellationToken)
         where T : IJson<T>
     {
-        using var buffer = new PooledOutput();
-        WriteAll(value, buffer);
-        await output.WriteAsync(buffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
+        var output = new DocumentOutput();
+        Exception? error;
+        do
+        {
+            error = null;
+            try
+            {
+                JsonWriter writer = output.Start();
+                value.WriteJson(ref writer);
+                writer.End(output);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+        }
+        while (output.StartsAgain(error));
+
+        return error is null ? output.SendAsync(stream, cancellationToken) : ValueTask.FromException(error);
     }
 
     private static async ValueTask WriteAllAsync<T>(T value, PipeWriter output, CancellationToken cancellationToken)

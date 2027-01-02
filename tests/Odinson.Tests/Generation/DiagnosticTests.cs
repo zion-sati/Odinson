@@ -244,12 +244,12 @@ public sealed class DiagnosticTests
     {
         const string Source = " partial class A { public int X { get; set; } public List<string>? Y { get; set; } }";
         Assert.Equal(CodeOf("[Json]" + Source), CodeOf(Ignores + Source));
-        Assert.DoesNotContain("Open", CodeOf("[Json] partial class A { public List<A>? X { get; set; } }"), StringComparison.Ordinal);
+        Assert.DoesNotContain("UnlessOpen", CodeOf("[Json] partial class A { public List<A>? X { get; set; } }"), StringComparison.Ordinal);
 
         string code = CodeOf(Ignores + " partial class A { public List<A>? X { get; set; } public List<int>? Y { get; set; } }");
         Assert.Contains("PutStartUnlessOpen((byte)'{', this)", code, StringComparison.Ordinal);
         Assert.Contains("PutStartUnlessOpen((byte)'[', values)", code, StringComparison.Ordinal);
-        Assert.Contains("PutStart((byte)'[')", code, StringComparison.Ordinal);
+        Assert.Contains("PutCollectionStart((byte)'[')", code, StringComparison.Ordinal);
 
         // A struct would be boxed for it.
         Assert.DoesNotContain(", this)", CodeOf(Ignores + " partial struct A { public List<A>? X { get; set; } }"), StringComparison.Ordinal);
@@ -328,5 +328,16 @@ public sealed class DiagnosticTests
         Assert.Empty(compiled.Diagnostics);
         Assert.Empty(compiled.Result.GeneratedSources);
         Assert.Equal(["CS0592"], compiled.Problems.Select(static problem => problem.Id));
+    }
+
+    // Such a struct is an error of C#'s own, and the generator runs while it is written.
+    [Theory]
+    [InlineData("[Json] public partial struct Loop { public int Number { get; set; } public Loop Next { get; set; } }")]
+    [InlineData("[Json] public partial struct Loop { public int Number { get; set; } private Grow<int> _next; } public struct Grow<T> { public Grow<Grow<T>> Next; }")]
+    public void AStructThatContainsItselfIsLeftToTheCompiler(string type)
+    {
+        var compiled = new Compiled(type + " [Json] public partial class Holder { public List<Loop>? List { get; set; } public Loop[]? Array { get; set; } }");
+
+        Assert.Contains(compiled.Problems, static problem => problem.Id == "CS0523");
     }
 }

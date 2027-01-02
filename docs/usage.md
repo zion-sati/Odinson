@@ -171,9 +171,20 @@ Order { Id = 7, Customer = Ada }
 Order { Id = 8, Customer = Grace }
 ```
 
-`FromJsonAsync` and `WriteJsonAsync` hold the whole document in memory. For a document with
-very many values, use the next section. The synchronous `WriteJson` sends a large document in
-parts of about 16 KB while it writes. After an error, some of them may have been sent already.
+A document of up to 1 MB is in memory as a whole while it is read from a stream or written to
+one. Of a larger one, the lists, dictionaries and other collections are read in pieces of about
+1 MB and sent in parts of about 240 KB, those in objects inside the object too. Only the rest and
+the largest single element must fit. All of this is so for `FromJson(Stream)` too, and
+`WriteJson(Stream)` sends parts of about 16 KB. Three things to know:
+
+- The object itself is still in memory, and it often takes more than its JSON. So reading saves up to
+  the size of the JSON, while writing needs almost no memory besides the object. If you only want
+  the elements one by one, use the next section.
+- If writing a large document fails, some of its parts may have been sent already.
+- Some documents are always held as a whole: an object with a list of
+  [derived types](#derived-types) when it is read, one with `IgnoreCycles` when it is written, and
+  in writing also one with an `IEnumerable<T>` that can be read only once, or a class with
+  a converter, in its first 1 MB. Pipes hold the whole document too.
 
 ## Long arrays and JSON lines
 
@@ -246,7 +257,8 @@ methods take, is part of .NET 10.
 
 ## Names
 
-Names are compared and written exactly as you wrote them. `PropertyNamingPolicy` changes
+Names are compared and written exactly as you wrote them, unless the type
+[ignores their case](#names-in-any-case). `PropertyNamingPolicy` changes
 them for a whole type, and `[JsonPropertyName]` for one member. It comes from
 `System.Text.Json.Serialization`, like all other attributes on this page except `[Json]`.
 
@@ -274,6 +286,35 @@ public partial class User
 `PropertyNamingPolicy` can be `CamelCase`, `SnakeCaseLower`, `SnakeCaseUpper`, `KebabCaseLower` or
 `KebabCaseUpper`. It counts for the type itself, not for the types of its members: give those
 their own.
+
+### Names in any case
+
+`{"ID":1}` isn't read into `Id` or `id`, because names are compared exactly. Where the senders don't agree
+on the case, let the type ignore it:
+
+```csharp
+using Odinson;
+
+Console.WriteLine(Customer.FromJson("""{"ID":7,"firstname":"Ada"}""")!.ToJson());
+
+[Json(PropertyNameCaseInsensitive = true)]
+public partial class Customer
+{
+    public int Id { get; set; }
+    public string? FirstName { get; set; }
+}
+```
+
+```text
+{"Id":7,"FirstName":"Ada"}
+```
+
+It finds what System.Text.Json finds with the option of the same name, and writing stays as it is.
+It counts for the type itself, not for the types of its members. Two members whose names differ
+only in case are an error when you build. Keys of dictionaries keep their case, and so do members that
+the type [doesn't know](#json-you-dont-know) but keeps.
+
+### The order
 
 `[JsonPropertyOrder]` changes where a member is written. Without it, members come in the order
 in which you declared them. Reading accepts any order.
@@ -1010,7 +1051,7 @@ public partial class Person
 - Reading doesn't change. The null is read as null, so the link is gone.
 
 Without `IgnoreCycles`, `WriteJson` to a stream may have sent a part of the document before it
-comes to the error. `WriteJsonAsync` to a stream sends nothing until the document is complete.
+comes to the error, and so may `WriteJsonAsync` if the document is larger than 1 MB.
 
 ## Derived types
 
@@ -1054,6 +1095,43 @@ Card { Amount = 9.5, Last4 = 4242 }
   `$type`, `IgnoreUnrecognizedTypeDiscriminators` reads an unknown name as the base type, and
   `UnknownDerivedTypeHandling` writes an object that isn't listed as the base type or as the
   nearest one that is.
+
+### Closed classes
+
+Only types of its own project can derive from a `closed` class of C# 15, so there the compiler
+knows the list. With .NET 11, `InferClosedTypePolymorphism` uses it:
+
+```csharp
+using System.Text.Json.Serialization;
+using Odinson;
+
+Shape shape = new Circle(2);
+Console.WriteLine(shape.ToJson());
+Console.WriteLine(Shape.FromJson("""{"$type":"Square","Side":3}"""));
+
+[Json]
+[JsonPolymorphic(InferClosedTypePolymorphism = true)]
+public closed partial record Shape;
+
+[Json]
+public partial record Circle(double Radius) : Shape;
+
+[Json]
+public partial record Square(double Side) : Shape;
+```
+
+```text
+{"$type":"Circle","Radius":2}
+Square { Side = 3 }
+```
+
+- The name is that of the class, without its namespace. So renaming a class changes the JSON.
+- A derived class without `[Json]` is a compiler error that says which one it is.
+- If a derived class is closed too, those that derive from it are in the list in its place. What
+  derives from a class that isn't closed is not in the list.
+- With a `[JsonDerivedType]` on the class, only those attributes count, and a warning says so.
+
+The list and its rules are those of System.Text.Json.
 
 ## Errors
 

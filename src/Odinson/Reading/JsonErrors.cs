@@ -20,11 +20,11 @@ internal static class JsonErrors
     public static void ThrowInside(JsonOrigin origin, ReadOnlySpan<byte> json, JsonError error, int position, JsonFault? fault)
     {
         ReadOnlySpan<byte> before = json[..position];
-        string path = JsonPath.Find(before);
-        if (origin.Index is { } index)
-            path = string.Concat("$[", ((ulong)index).ToString(), "]", path[1..]);
-        int lines = before.Count(LineFeed);
-        throw Create(error, fault, path, origin.Line + lines, ColumnAfter(before) + (lines == 0 ? origin.Column : 0));
+        string path = JsonPath.Find(before, origin.Before)[1..];
+        path = origin.Index is { } index ? string.Concat(["$[", ((ulong)index).ToString(), "]", path]) : string.Concat([origin.Path, path]);
+        ReadOnlySpan<byte> inside = before[origin.Start..];
+        int lines = inside.Count(LineFeed);
+        throw Create(error, fault, path, origin.Line + lines, ColumnAfter(inside) + (lines == 0 ? origin.Column : 0));
     }
 
     private static int ColumnAfter(ReadOnlySpan<byte> before) => before.Length - before.LastIndexOf(LineFeed) - 1;

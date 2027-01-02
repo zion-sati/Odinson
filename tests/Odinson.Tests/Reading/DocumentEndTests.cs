@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text;
 using Odinson.Tests.Generation;
 
@@ -31,8 +30,8 @@ public sealed class DocumentEndTests
     private static IEnumerable<string> Documents()
     {
         string[] names = ["id", "text", "inner", "a", "a name of more than sixteen bytes", "q\\\"q", "日本"];
-        string[] values = ["1", "-1.25e+10", "true", "null", "\"\"", "\"a text of more than sixteen bytes\"", "\"\\u3042\\n\"", "{\"id\":2,\"b\":[1,{}]}", "[[],{\"text\":\"\"}]"];
-        foreach (string between in new[] { "", " ", "\n  ", "\n" + new string(' ', 14) })
+        string[] values = ["1", "-1.25e+10", "true", "null", "\"\"", "\"a text of more than sixteen bytes\"", "\"日本語の文章が続きます、とても長い文です\"", "\"\\u3042\\n\"", "{\"id\":2,\"b\":[1,{}]}", "[[],{\"text\":\"\"}]"];
+        foreach (string between in new[] { "", " ", "\n  ", "\n" + new string(' ', 14), "\r\n" + new string(' ', 24), "\n" + new string(' ', 33) })
         {
             foreach (string name in names)
             {
@@ -40,34 +39,5 @@ public sealed class DocumentEndTests
                     yield return $"{{{between}\"id\":7,{between}\"{name}\":{value},{between}\"text\": \"t\"}}";
             }
         }
-    }
-
-    // A few pages, and one behind them that can't be read.
-    private sealed unsafe class EndedMemory : IDisposable
-    {
-        private const int ReadAndWrite = 3, Nothing = 0, PrivateOnLinux = 0x22, PrivateOnMac = 0x1002;
-
-        private readonly int _room = Environment.SystemPageSize;
-        private readonly byte* _start;
-
-        public EndedMemory()
-        {
-            _start = Map(null, 2 * _room, ReadAndWrite, OperatingSystem.IsMacOS() ? PrivateOnMac : PrivateOnLinux, -1, 0);
-            Assert.NotEqual(-1, (nint)_start);
-            Assert.Equal(0, Protect(_start + _room, _room, Nothing));
-        }
-
-        public Span<byte> Last(int length) => new(_start + _room - length, length);
-
-        public void Dispose() => _ = Unmap(_start, 2 * _room);
-
-        [DllImport("libc", EntryPoint = "mmap")]
-        private static extern byte* Map(void* address, nint length, int access, int kind, int file, nint offset);
-
-        [DllImport("libc", EntryPoint = "mprotect")]
-        private static extern int Protect(void* address, nint length, int access);
-
-        [DllImport("libc", EntryPoint = "munmap")]
-        private static extern int Unmap(void* address, nint length);
     }
 }
