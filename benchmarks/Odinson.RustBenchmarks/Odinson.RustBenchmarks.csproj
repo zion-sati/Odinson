@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The C# side of compare-with-rust.sh. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <DefineConstants>$(DefineConstants);RELAXED</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../Odinson.NativeBenchmarks/WarmUp.cs" />
+    <Compile Include="../Odinson.SimdjsonBenchmarks/Tweets.cs;../Odinson.SimdjsonBenchmarks/Escaping.cs" />
+    <Using Include="Odinson.JsonAttribute" Alias="JsonAttribute" />
+    <ProjectReference Include="../../src/Odinson/Odinson.csproj" />
+    <ProjectReference Include="../../src/Odinson.Generator/Odinson.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

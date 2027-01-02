@@ -259,6 +259,62 @@ only simdjson makes, in the first row: that the text you skip is valid UTF-8.
 
 Run it yourself with [`compare-with-simdjson.sh`](benchmarks/compare-with-simdjson.sh).
 
+## Measured against Rust
+
+[serde_json](https://github.com/serde-rs/json) is the JSON library nearly every Rust program uses,
+and [sonic-rs](https://github.com/cloudwego/sonic-rs) is a faster one built on SIMD. Each library
+fills the same types from four files and then writes what it read.
+
+On an Intel i7, in microseconds:
+
+| | Odinson | sonic-rs | serde_json | System.Text.Json |
+| --- | ---: | ---: | ---: | ---: |
+| Read 100 tweets, some of the members (632 KB) | **377** | 435 | 885 | 1,189 |
+| Write those tweets (82 KB) | 56 | **40** | 88 | 151 |
+| Read GitHub events (65 KB) | **39** | 43 | 69 | 120 |
+| Write them (17 KB) | **9.2** | 10.9 | 20.5 | 24.5 |
+| Read 50 products (8 KB) | **14.8** | 22.6 | 33.6 | 55.3 |
+| Write them | **7.6** | 13.2 | 12.9 | 28.1 |
+| Read a ticket catalog (1.7 MB) | 1,858 | **1,319** | 2,760 | 5,031 |
+| Write it (500 KB) | 586 | 563 | **543** | 2,041 |
+
+On an Apple M1:
+
+| | Odinson | sonic-rs | serde_json | System.Text.Json |
+| --- | ---: | ---: | ---: | ---: |
+| Read 100 tweets, some of the members | **272** | 387 | 454 | 778 |
+| Write those tweets | 34 | **29** | 49 | 66 |
+| Read GitHub events | **28** | 37 | 41 | 79 |
+| Write them | **4.8** | 8.2 | 12.7 | 12.1 |
+| Read 50 products | **7.8** | 13.4 | 17.0 | 27.3 |
+| Write them | **3.9** | 8.3 | 10.1 | 13.1 |
+| Read a ticket catalog | 1,465 | **842** | 1,361 | 2,796 |
+| Write it | **264** | 519 | 624 | 942 |
+
+Odinson is ahead of serde_json in 14 of the 16 tests, of sonic-rs in 11, and of System.Text.Json
+in all of them. The catalog is where it has work to do: most of that file is indentation and
+short lists, which sonic-rs goes through many bytes at a time.
+
+<details>
+<summary>How these were measured, and Native AOT</summary>
+
+- **C#:** .NET 11.0.1 with the JIT, after warm-up. Each number is the mean of two seconds of work, so
+  the garbage collector's share is in it, and the median of seven such runs.
+- **Rust:** serde_json 1.0.158 and sonic-rs 0.5.13, rustc 1.100.1, compiled for the processor at hand with link-time
+  optimization and the mimalloc allocator. The types own their text, as C# types do. When they borrow it
+  from the file instead, Rust reads the products 10 to 18% faster and the rest at most 10%.
+  Odinson stays ahead wherever it is ahead in the tables.
+- **Native AOT:** Odinson takes 5 to 26% longer than with the JIT, and System.Text.Json 16 to 41%. The score against serde_json
+  is the same.
+- **The same work:** all libraries get the same data from each file and from what they wrote. Text outside ASCII is
+  written as it is, which is [`UseRelaxedEscaping`](docs/usage.md#text-that-isnt-english) in Odinson.
+- **The files:** tweets, [GitHub events](https://github.com/simdjson/simdjson-data) and the ticket catalog are test files of
+  simdjson. The products are from [HTTP Arena](https://github.com/http-arena/HttpArena).
+
+Run it yourself with [`compare-with-rust.sh`](benchmarks/compare-with-rust.sh).
+
+</details>
+
 ## Less garbage
 
 Reading allocates your objects and little else. The bytes allocated for each operation:
