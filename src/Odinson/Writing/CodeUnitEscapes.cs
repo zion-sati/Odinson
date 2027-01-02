@@ -22,34 +22,15 @@ internal static class CodeUnitEscapes
         ref byte target = ref MemoryMarshal.GetReference(destination);
         int count = 0;
         int ends = Math.Min(text.Length, (destination.Length - Spare) / Length);
-        if (Avx2.IsSupported)
+
+        // Most rows are shorter than sixteen where a text is mixed, so eight come first each time.
+        while (ends - count >= Vector128<ushort>.Count && TryWriteEight(ref Unsafe.Add(ref source, count), ref Unsafe.Add(ref target, count * Length)))
         {
-            for (; ends - count >= Vector256<ushort>.Count; count += Vector256<ushort>.Count)
-            {
-                Vector256<ushort> units = Vector256.LoadUnsafe(ref source, (nuint)count);
-                if (Vector256.LessThanAny(units, Vector256.Create((ushort)128)) ||
-                    Vector256.EqualsAny(units & Vector256.Create((ushort)0xF800), Vector256.Create((ushort)0xD800)))
-                {
-                    break;
-                }
-
-                WriteSixteen(units, ref Unsafe.Add(ref target, count * Length));
-            }
-        }
-
-        for (; ends - count >= Vector128<ushort>.Count; count += Vector128<ushort>.Count)
-        {
-            Vector128<ushort> units = Vector128.LoadUnsafe(ref source, (nuint)count);
-            if (Vector128.LessThanAny(units, Vector128.Create((ushort)128)) ||
-                Vector128.EqualsAny(units & Vector128.Create((ushort)0xF800), Vector128.Create((ushort)0xD800)))
-            {
-                break;
-            }
-
-            ref byte place = ref Unsafe.Add(ref target, count * Length);
-            (Vector128<byte> first, Vector128<byte> second) = ToDigits(units);
-            WriteFour(first, ref place);
-            WriteFour(second, ref Unsafe.Add(ref place, 4 * Length));
+            count += Vector128<ushort>.Count;
+            if (!Avx2.IsSupported)
+                continue;
+            while (ends - count >= Vector256<ushort>.Count && TryWriteSixteen(ref Unsafe.Add(ref source, count), ref Unsafe.Add(ref target, count * Length)))
+                count += Vector256<ushort>.Count;
         }
 
         ends = Math.Min(text.Length, destination.Length / Length);
@@ -62,7 +43,38 @@ internal static class CodeUnitEscapes
         return count;
     }
 
-    // Writes 100 bytes, of which 96 count.
+    // Writes 52 bytes, of which 48 count, if all eight characters need an escape by themselves.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryWriteEight(ref ushort source, ref byte target)
+    {
+        Vector128<ushort> units = Vector128.LoadUnsafe(ref source);
+        if (Vector128.LessThanAny(units, Vector128.Create((ushort)128)) ||
+            Vector128.EqualsAny(units & Vector128.Create((ushort)0xF800), Vector128.Create((ushort)0xD800)))
+        {
+            return false;
+        }
+
+        (Vector128<byte> first, Vector128<byte> second) = ToDigits(units);
+        WriteFour(first, ref target);
+        WriteFour(second, ref Unsafe.Add(ref target, 4 * Length));
+        return true;
+    }
+
+    // The same for sixteen: 100 bytes, of which 96 count.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryWriteSixteen(ref ushort source, ref byte target)
+    {
+        Vector256<ushort> units = Vector256.LoadUnsafe(ref source);
+        if (Vector256.LessThanAny(units, Vector256.Create((ushort)128)) ||
+            Vector256.EqualsAny(units & Vector256.Create((ushort)0xF800), Vector256.Create((ushort)0xD800)))
+        {
+            return false;
+        }
+
+        WriteSixteen(units, ref target);
+        return true;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void WriteSixteen(Vector256<ushort> units, ref byte target)
     {
