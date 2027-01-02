@@ -228,7 +228,7 @@ and then writes them as JSON.
 
 | Write the same 82 KB | Apple M1 | Intel i7 |
 | --- | ---: | ---: |
-| simdjson in C++ | 24 µs | 124 µs |
+| simdjson in C++ | 20 µs | 22 µs |
 | **Odinson, JIT** | **33 µs** | **52 µs** |
 | **Odinson, Native AOT** | **38 µs** | **57 µs** |
 | System.Text.Json, JIT | 65 µs | 143 µs |
@@ -236,9 +236,11 @@ and then writes them as JSON.
 
 simdjson was compiled with gcc and `-O3`: 15.3 on the M1, 15.2 on the i7.
 
-Writing, Odinson is more than twice as fast as simdjson on the i7. On the M1 simdjson is ahead:
-it copies text that is UTF-8 already, and it writes into memory it has, where the C# libraries
-return a new array. Here both of them write the letters as they are, as simdjson does. In
+Writing, simdjson is ahead: it copies text that is UTF-8 already, and it writes into memory it
+has, where the C# libraries return a new array. Its numbers for writing are with the mimalloc
+allocator. With the one of Linux it takes 117 µs on the i7, because that gives the large buffer
+back each time. An earlier version of this page had such a number and called Odinson twice as fast,
+which was wrong. Here both of them write the letters as they are, as simdjson does. In
 Odinson that is [`UseRelaxedEscaping`](docs/usage.md#text-that-isnt-english). They write 82,118
 bytes and simdjson 81,927, because they still escape the emoji. By default both escape them as `\u`
 codes, which makes 131 KB of the same tweets. Odinson then takes 58 µs on the M1 and 139 µs on
