@@ -37,14 +37,15 @@ internal abstract class JsonCollectionParts<T>(IEnumerable<T> values) : JsonColl
 
         // A part has brackets of its own. Only the first and the last one are the collection's.
         int before = output.Length;
-        Span<byte> bracket = output.GetSpan(JsonWriter.SmallestRequest);
         var writer = new JsonWriter(output, depth);
         WriteAdded(ref writer);
         if (more)
             writer.TakeBack();
         writer.End();
+
+        // By its place, as the output may have changed its buffer for a long element.
         if (!isFirst)
-            bracket[0] = (byte)',';
+            output.Replace(before, (byte)',');
         int length = output.Length - before;
         _count = length > UsualSize ? 1 : Math.Min(2 * _count, MostElements);
         return more;

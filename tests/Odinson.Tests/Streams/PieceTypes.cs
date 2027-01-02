@@ -70,6 +70,17 @@ public sealed partial class PiecedStrictSize(int size)
 }
 
 [Json]
+public sealed partial class PiecedLongValues
+{
+    public List<string>? Texts { get; set; }
+    public byte[][]? Bytes { get; set; }
+    public HashSet<string>? Set { get; set; }
+    public Dictionary<string, string>? ByName { get; set; }
+    public List<PiecedLongValues>? Inner { get; set; }
+    public Dictionary<int, List<string>>? Lists { get; set; }
+}
+
+[Json]
 public sealed partial class PiecedTree
 {
     public int Id { get; set; }

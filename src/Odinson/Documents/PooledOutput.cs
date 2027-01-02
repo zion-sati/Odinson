@@ -70,6 +70,20 @@ internal class PooledOutput(int size = PooledOutput.InitialSize) : IBufferWriter
         _buffer = smaller;
     }
 
+    // Changes a byte that was written. Nobody else can do that, as what was written may be in another buffer by now.
+    public void Replace(int position, byte value)
+    {
+        int start = _lengthBefore;
+        byte[] buffer = _buffer;
+        for (Part? part = _before; position < start; part = part.Before)
+        {
+            buffer = part!.Buffer;
+            start -= part.Length;
+        }
+
+        buffer[position - start] = value;
+    }
+
     public void Advance(int count)
     {
         _length += count;

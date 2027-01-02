@@ -5,12 +5,12 @@ namespace Odinson.Documents;
 internal sealed class PartOutput(Stream stream, ReadOnlyMemory<byte> outline, OutputOutline.Gap? first, int partSize = PartOutput.UsualPartSize) : IDisposable
 {
     // With less, a stream that doesn't take its bytes at once makes sending a large document clearly slower.
-    public const int UsualPartSize = BufferSize - (16 * 1024);
+    public const int UsualPartSize = 240 * 1024;
 
-    // A part and the end of its last value, which seldom fits exactly.
-    private const int BufferSize = 256 * 1024;
+    // For the end of a part's last value, which seldom fits exactly.
+    private const int Spare = 16 * 1024;
 
-    private readonly PooledOutput _buffer = new(BufferSize);
+    private readonly PooledOutput _buffer = new(partSize + Math.Min(partSize, Spare));
 
     // The next collection, or the one that is written now, and how much of the outline was used.
     private OutputOutline.Gap? _gap = first;
